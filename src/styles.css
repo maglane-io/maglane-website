@@ -1378,25 +1378,14 @@ a:not([class]):hover {
   margin-top: 8px;
 }
 
-.foot a,
-.foot-btn {
+.foot a {
   color: var(--text);
   text-decoration: none;
   transition: color 0.12s var(--ease);
 }
 
-.foot a:hover,
-.foot-btn:hover {
+.foot a:hover {
   color: var(--p-200);
-}
-
-.foot-btn {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font-size: 14px;
-  line-height: 20px;
-  cursor: pointer;
 }
 
 .foot-base {
@@ -1419,48 +1408,6 @@ a:not([class]):hover {
   .foot-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-
-/* ----------------------------------------------------------------- consent */
-
-.consent {
-  position: fixed;
-  left: 16px;
-  right: 16px;
-  bottom: 16px;
-  z-index: 50;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  max-width: 640px;
-  margin: 0 auto;
-  padding: 16px 20px;
-  border: 1px solid var(--frame);
-  border-radius: var(--radius);
-  background: var(--panel);
-  color: var(--text);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
-  font-size: 14px;
-  line-height: 20px;
-}
-
-.consent p {
-  flex: 1 1 280px;
-  margin: 0;
-  color: var(--text-2);
-}
-
-.consent strong {
-  display: block;
-  color: var(--text);
-  font-weight: 560;
-}
-
-.consent-actions {
-  display: flex;
-  gap: 8px;
 }
 
 /* -------------------------------------------------------- reduced motion */

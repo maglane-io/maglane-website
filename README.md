@@ -22,8 +22,8 @@ npm run lint
 npm run build
 ```
 
-Cloudflare Web Analytics is optional. Copy `.env.example` to `.env` and set
-`VITE_CLOUDFLARE_BEACON_TOKEN` before building to enable it.
+Set `VITE_CLOUDFLARE_BEACON_TOKEN` in `.env` before building to load Cloudflare
+Web Analytics on every visit. Use `.env.example` as a starting point.
 
 ## Deployment
 
