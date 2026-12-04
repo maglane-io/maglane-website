@@ -49,6 +49,8 @@ const RAMP_PALETTE = expandRamp(RAMP);
 /** Brightest ramp level. */
 const TOP = RAMP.length - 1;
 const TOP_SHADE = RAMP_PALETTE.length - 1;
+/** Poles further away than this (depth < 0.42) skip insulator flashes. */
+const FLASH_DEPTH = 0.42;
 
 /* Dedicated accent indices appended after the dithered green-to-cream ramp. */
 const ACCENTS = [
@@ -417,6 +419,8 @@ export interface Scene {
   overlayLevel: Uint8Array;
   stars: Star[];
   wires: Int16Array[];
+  /** Perspective depth (1 = nearest pole) at each wire point. */
+  wireDepth: Float32Array[];
   insulators: Insulator[];
   junctionLed: { x: number; y: number; flash: number } | null;
   slots: Slot[];
@@ -918,6 +922,7 @@ export function createScene(width: number, height: number, seed = 7): Scene {
 
   /* Three receding telegraph wires: upper-left, lower-right, and upper-right. */
   const wires: Int16Array[] = [];
+  const wireDepth: Float32Array[] = [];
   const insulators: Insulator[] = [];
   const attachments = (pole: Pole) => {
     const thick = pole.depth > 0.6 ? 2 : 1;
@@ -932,10 +937,14 @@ export function createScene(width: number, height: number, seed = 7): Scene {
   };
   for (let w = 0; w < 3; w += 1) {
     const points: number[] = [];
+    const depths: number[] = [];
     for (let k = 0; k < poles.length - 1; k += 1) {
       const [x1, y1] = attachments(poles[k]!)[w]!;
       const [x2, y2] = attachments(poles[k + 1]!)[w]!;
-      if (k > 0 && x1 >= 0 && x1 < width && y1 > 0 && y1 < height) {
+      const d1 = poles[k]!.depth;
+      const d2 = poles[k + 1]!.depth;
+      // Only the nearer poles flash; the bunched-up far ones would flicker constantly.
+      if (k > 0 && d1 >= FLASH_DEPTH && x1 >= 0 && x1 < width && y1 > 0 && y1 < height) {
         insulators.push({ x: x1, y: y1 - 1, wire: w, wirePos: points.length / 2, flash: 0 });
       }
       const span = Math.abs(x2 - x1);
@@ -949,10 +958,12 @@ export function createScene(width: number, height: number, seed = 7): Scene {
         const last = points.length;
         if (last && points[last - 2] === x && points[last - 1] === y) continue;
         points.push(x, y);
+        depths.push(d1 + (d2 - d1) * t);
         ink(x, y, level);
       }
     }
     wires.push(Int16Array.from(points));
+    wireDepth.push(Float32Array.from(depths));
   }
 
   /* Perches on the near spans of the two primary wires. */
@@ -994,6 +1005,7 @@ export function createScene(width: number, height: number, seed = 7): Scene {
     overlayLevel: Uint8Array.from(overlay.values(), shade),
     stars,
     wires,
+    wireDepth,
     insulators,
     junctionLed,
     slots,
@@ -1026,7 +1038,7 @@ export function createScene(width: number, height: number, seed = 7): Scene {
     slot.taken = true;
     scene.birds.push(perchedBird(scene, slot));
   }
-  for (let n = 0; n < 6; n += 1) spawnPulse(scene, true);
+  for (let n = 0; n < 4; n += 1) spawnPulse(scene, true);
 
   return scene;
 }
@@ -1066,9 +1078,14 @@ function spawnPulse(scene: Scene, anywhere = false) {
   const wire = Math.floor(scene.random() * scene.wires.length);
   const length = scene.wires[wire]!.length / 2;
   const forward = scene.random() < 0.5;
-  const speed = (46 + scene.random() * 54) * (forward ? 1 : -1);
+  const speed = (45 + scene.random() * 50) * (forward ? 1 : -1);
   const pos = anywhere ? scene.random() * length : forward ? 0 : length - 1;
   scene.pulses.push({ wire, pos, speed, bright: scene.random() < 0.55 });
+}
+
+function wireDepthAt(scene: Scene, wire: number, pos: number) {
+  const depths = scene.wireDepth[wire]!;
+  return depths[clamp(Math.floor(pos), 0, depths.length - 1)]!;
 }
 
 function spawnArrival(scene: Scene) {
@@ -1189,9 +1206,7 @@ export function stepScene(scene: Scene, dt: number) {
   scene.nextPulse -= dt;
   if (scene.nextPulse <= 0) {
     spawnPulse(scene);
-    // Occasional paired packet burst for lively traffic cadence.
-    if (random() < 0.28) spawnPulse(scene);
-    scene.nextPulse = 0.22 + random() * 0.65;
+    scene.nextPulse = 0.25 + random() * 0.7;
   }
 
   for (const ins of scene.insulators) {
@@ -1203,7 +1218,9 @@ export function stepScene(scene: Scene, dt: number) {
 
   scene.pulses = scene.pulses.filter((pulse) => {
     const prev = pulse.pos;
-    pulse.pos += pulse.speed * dt;
+    // Packets ease off as the line recedes, so the far poles don't strobe past.
+    const depth = wireDepthAt(scene, pulse.wire, pulse.pos);
+    pulse.pos += pulse.speed * Math.max(0.45, Math.sqrt(Math.min(1, depth))) * dt;
     const low = Math.min(prev, pulse.pos);
     const high = Math.max(prev, pulse.pos);
     for (const ins of scene.insulators) {
@@ -1561,23 +1578,26 @@ export function renderScene(scene: Scene) {
     }
   }
 
-  /* 11. Wire packets with soft luminous halo. */
+  /* 11. Wire packets with soft luminous halo, dimming and shortening into the distance. */
   const trail = [TOP, 10, 8, 6, 4.5].map(shade);
   const haloCol = shade(6.5);
   for (const pulse of scene.pulses) {
     const points = scene.wires[pulse.wire]!;
     const head = Math.floor(pulse.pos);
     const back = pulse.speed > 0 ? -1 : 1;
-    const len = pulse.bright ? trail.length : trail.length - 1;
+    const near = clamp((wireDepthAt(scene, pulse.wire, head) - 0.16) / 0.32, 0, 1);
+    const bright = pulse.bright && near > 0.6;
+    const len = Math.max(2, Math.round((bright ? 4 : 3) * (0.5 + 0.5 * near)));
+    const dim = Math.round((1 - near) * 2);
     for (let n = len - 1; n >= 0; n -= 1) {
       const p = head + back * n;
       if (p < 0 || p * 2 >= points.length) continue;
       const x = points[p * 2]!;
       const y = points[p * 2 + 1]!;
       if (x < 0 || x >= width || y < 0 || y >= height) continue;
-      idx[y * width + x] = trail[n]!;
+      idx[y * width + x] = trail[Math.min(trail.length - 1, n + dim)]!;
       // Subtle 1px halo above/below the bright packet head.
-      if (n === 0 && pulse.bright) {
+      if (n === 0 && bright) {
         if (y > 0 && idx[(y - 1) * width + x]! < haloCol) idx[(y - 1) * width + x] = haloCol;
         if (y < height - 1 && idx[(y + 1) * width + x]! < haloCol) idx[(y + 1) * width + x] = haloCol;
       }
