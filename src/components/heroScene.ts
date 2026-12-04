@@ -1,7 +1,7 @@
 /*
  * Hero backdrop: a dithered pixel-art dusk over the hills, in the
- * magpie-frontend green scale. Telegraph wires carry small packets of light,
- * magpies perch on them, and a click scatters the birds.
+ * maglane-frontend green scale. Telegraph wires carry small packets of light.
+ * Birds perch on the wires until a click scatters them.
  *
  * Shading is worked out in "levels" on the RAMP below (0 = darkest, 12 =
  * cream). The scene renders into a buffer of indices into PALETTE, which adds
@@ -243,7 +243,7 @@ export interface Scene {
   birds: Bird[];
   pulses: Pulse[];
   birdTarget: number;
-  /** Rows that passing magpies fly along; kept below the hero text. */
+  /** Rows below the hero text where passing birds fly. */
   flyBand: [number, number];
   horizon: number;
   time: number;
@@ -597,7 +597,7 @@ export function setTextAreas(scene: Scene, rects: Rect[]) {
   }
   for (const star of scene.stars) star.hidden = calm[star.i]! > 0.02;
 
-  // Passing magpies cross the full width, so keep them under the lowest text.
+  // Passing birds cross the full width, so keep them under the lowest text.
   const textBottom = rects.reduce((lowest, rect) => Math.max(lowest, rect.y + rect.h), 0);
   const high = scene.horizon - 6;
   scene.flyBand = [Math.min(high - 2, Math.max(scene.flyBand[0], textBottom + 6)), high];

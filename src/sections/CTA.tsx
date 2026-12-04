@@ -12,7 +12,7 @@ export default function CTA() {
             Take flight
           </h2>
           <p className="lead">
-            Run Magpie on your own machine in a few minutes, then follow the{' '}
+            Run Maglane on your own machine in a few minutes, then follow the{' '}
             <a className="cta-link" href={LINKS.firstProxy}>
               first proxy guide
             </a>

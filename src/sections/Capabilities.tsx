@@ -30,9 +30,9 @@ export default function Capabilities() {
             <a href="/docs/reference/architecture">Architecture</a>
           </p>
         </div>
-        <Frame caption="magpie · capabilities" captionEnd="AGPL-3.0">
+        <Frame caption="maglane · capabilities" captionEnd="AGPL-3.0">
           <table className="spec">
-            <caption className="sr-only">Magpie capabilities</caption>
+            <caption className="sr-only">Maglane capabilities</caption>
             <tbody>
               {ROWS.map((row) => (
                 <tr key={row.label}>

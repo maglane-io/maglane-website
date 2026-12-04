@@ -1,10 +1,10 @@
 import { LINKS } from '../content';
 
 const MARKS = [
-  { name: 'magpie', description: 'Install, Compose, updates', href: LINKS.github },
-  { name: 'magpie-backend', description: 'Go API, checker, rotation', href: 'https://github.com/Magpie-Tools/magpie-backend' },
-  { name: 'magpie-frontend', description: 'Angular dashboard', href: 'https://github.com/Magpie-Tools/magpie-frontend' },
-  { name: 'magpie-docs', description: 'Guides and API reference', href: 'https://github.com/Magpie-Tools/magpie-docs' },
+  { name: 'maglane', description: 'Install, Compose, updates', href: LINKS.github },
+  { name: 'maglane-backend', description: 'Go API, checker, rotation', href: 'https://github.com/maglane-io/maglane-backend' },
+  { name: 'maglane-frontend', description: 'Angular dashboard', href: 'https://github.com/maglane-io/maglane-frontend' },
+  { name: 'maglane-docs', description: 'Guides and API reference', href: 'https://github.com/maglane-io/maglane-docs' },
   { name: 'discord', description: 'Questions and discussion', href: LINKS.discord },
   { name: 'issues', description: 'Report a bug', href: LINKS.issues },
 ];

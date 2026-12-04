@@ -26,12 +26,12 @@ export default function Hero() {
           proxies on your own servers
         </h1>
         <p className="hero-sub">
-          Magpie gathers proxies from sources and imports, keeps checking which ones work, and serves the healthy
+          Maglane gathers proxies from sources and imports, keeps checking which ones work, and serves the healthy
           ones through stable rotating endpoints. Open source, multi-user, and self-hosted with Docker Compose.
         </p>
         <InstallCommand id="hero-install" />
         <p className="install-note">
-          Needs Docker. Read the <a href={LINKS.installation}>installation guide</a> before exposing Magpie publicly.
+          Needs Docker. Read the <a href={LINKS.installation}>installation guide</a> before exposing Maglane publicly.
         </p>
       </div>
     </section>
