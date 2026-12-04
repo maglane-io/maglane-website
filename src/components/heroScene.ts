@@ -271,6 +271,26 @@ function noise2(x: number, y: number, period: number, seed: number) {
   return top * (1 - fy) + bottom * fy;
 }
 
+function ridge1(x: number, seed: number) {
+  return 1 - Math.abs(noise1(x, seed) * 2 - 1);
+}
+
+function alpinePeak(u: number, center: number, halfWidth: number, height: number) {
+  const d = Math.abs(u - center) / halfWidth;
+  if (d >= 1) return 0;
+  return height * Math.pow(1 - d, 1.35);
+}
+
+/** Asymmetric mountain peak: sharp alpine climb on the left, sweeping curve on the right. */
+function hybridSummit(u: number, summitU: number, leftSpan: number, rightSigmaSq: number, height: number) {
+  if (u <= summitU) {
+    const d = (summitU - u) / leftSpan;
+    if (d >= 1) return 0;
+    return height * Math.pow(1 - d, 1.35);
+  }
+  return height * Math.exp(-((u - summitU) ** 2) / rightSigmaSq);
+}
+
 /* ------------------------------------------------------------------- scene */
 
 interface Star {
@@ -428,38 +448,53 @@ export function createScene(width: number, height: number, seed = 7): Scene {
   const random = mulberry32(seed);
   const size = width * height;
   const compact = width < 200;
-  const horizon = height - (compact ? 54 : 58);
+  const horizon = height - (compact ? 50 : 52);
   const moonX = Math.round(width * (compact ? 0.77 : 0.81));
   const moonY = horizon - (compact ? 27 : 29);
   const moonR = compact ? 6 : 7;
 
-  /* Terrain profiles: sculpted far ridge, mid forest ridge, flat valley lake, near meadow. */
+  /* Terrain profiles: sculpted far alpine range, mid forest ridge, flat valley lake, near meadow. */
   const farTop = new Int16Array(width);
   const midTop = new Int16Array(width);
   const frontTop = new Int16Array(width);
   const waterStartX = Math.round(width * (compact ? 0.42 : 0.44));
   const waterEndX = width - 1;
-  const waterLevel = Math.round(height - (compact ? 33 : 35));
+  const waterLevel = Math.round(height - (compact ? 31 : 33));
   const waterTop = new Int16Array(width);
   const waterBottom = new Int16Array(width);
 
   for (let x = 0; x < width; x += 1) {
-    // Gentle rise on the left-center far ridge, dipping softly toward the moon.
-    const ridgeArch = 6 * Math.exp(-((x / width - 0.21) ** 2) / 0.032);
+    // Framed glacial valley: sharp far-left peak, clear saddle under the install note,
+    // faceted alpine climb on the big mountain, and sweeping moonlit right massif.
+    const u = x / width;
+    const moonNotch = 1 - 0.84 * Math.exp(-((u - 0.81) ** 2) / 0.0075);
+    const cShoulder = (compact ? 11 : 15) * Math.exp(-((u - 0.72) ** 2) / 0.0065) * moonNotch;
+    const cRightSlope = (compact ? 11 : 15) * Math.exp(-((u - 0.95) ** 2) / 0.014);
+    const rightBlend = smoothstep(0.6, 0.7, u);
+    const leftPeak =
+      alpinePeak(u, 0.045, 0.13, compact ? 17 : 24) +
+      alpinePeak(u, 0.12, 0.08, compact ? 7 : 10);
+    const bigMountain = hybridSummit(u, 0.62, 0.17, 0.012, compact ? 21 : 28) * moonNotch;
+    const a1Crag =
+      (5.2 * ridge1(x / 14, seed + 1) + 2.4 * ridge1(x / 7, seed + 2)) *
+      (0.2 + 0.8 * clamp((leftPeak + bigMountain) / 16, 0, 1)) *
+      (1 - rightBlend * 0.55);
+    const cCrag = (5.5 * ridge1(x / 14, seed + 7) + 2.2 * noise1(x / 8, seed + 8)) * rightBlend;
+    const floor = 2.4 * noise1(x / 38, seed + 9);
     farTop[x] = Math.round(
-      horizon - 4 - ridgeArch - 11 * noise1(x / 46, seed + 1) - 4 * noise1(x / 14, seed + 2)
+      horizon - 1 - leftPeak - bigMountain - cShoulder - cRightSlope - (a1Crag + cCrag) * moonNotch - floor
     );
 
     // Mid ridge slopes smoothly down below `waterLevel` on the right half so the lake emerges organically.
     const lakeBasin = smoothstep(waterStartX - 6, waterStartX + (compact ? 18 : 30), x) * (compact ? 22 : 24);
     const farShoreRise = smoothstep(width * 0.92, width + 8, x) * 5;
     midTop[x] = Math.round(
-      height - (compact ? 42 : 45) - 6 * noise1(x / 66, seed + 3) - 2.5 * noise1(x / 19, seed + 4) + lakeBasin - farShoreRise
+      height - (compact ? 39 : 41) - 5.5 * noise1(x / 66, seed + 3) - 2.5 * noise1(x / 19, seed + 4) + lakeBasin - farShoreRise
     );
 
     // Near meadow dips slightly along the lakefront so the water opens cleanly under the moon.
     const shoreDip = smoothstep(waterStartX, width * 0.82, x) * 3;
-    frontTop[x] = Math.round(height - (compact ? 20 : 22) - 3.2 * noise1(x / 48, seed + 5) + shoreDip);
+    frontTop[x] = Math.round(height - (compact ? 19 : 21) - 3 * noise1(x / 48, seed + 5) + shoreDip);
 
     // Water occupies the band between `waterLevel` and `min(midTop, frontTop)` wherever `midTop` dips below `waterLevel`.
     const lakeFloor = Math.min(midTop[x]!, frontTop[x]!);
@@ -501,9 +536,22 @@ export function createScene(width: number, height: number, seed = 7): Scene {
         const moonBand = Math.exp(-toMoon / (width * 0.15));
         value = 1.15 + 0.45 * (1 - wt) + 1.05 * moonBand * (0.45 + 0.55 * (1 - wt));
       } else if (y >= farTop[x]!) {
-        const depthFade = clamp((y - farTop[x]!) / 20, 0, 1);
-        value = 2.55 + 1.35 * Math.exp(-toMoon / (width * 0.16)) - 0.25 * depthFade;
-        if (y === farTop[x]) value += 0.7 + 0.45 * Math.exp(-toMoon / (width * 0.2));
+        const depthFade = clamp((y - farTop[x]!) / 24, 0, 1);
+        const u = x / width;
+        const slope = (farTop[Math.min(width - 1, x + 2)]! - farTop[Math.max(0, x - 2)]!) / 4;
+        // Faceted rock shading on the climbing left face, blending into a smoother moonlit descent on the right.
+        const a1FacetZone = 1 - smoothstep(0.61, 0.7, u);
+        const litFace =
+          slope > 0.08
+            ? clamp(slope * (0.9 + 0.4 * a1FacetZone), 0, 1.35) * (0.28 + 0.72 * Math.exp(-toMoon / (width * 0.35)))
+            : 0;
+        const shadowFace = slope < -0.1 ? clamp(slope * (0.52 * a1FacetZone + 0.12), -0.5, 0) : 0;
+        value = 2.42 + 1.3 * Math.exp(-toMoon / (width * 0.16)) + litFace + shadowFace - 0.3 * depthFade;
+        if (y === farTop[x]) {
+          const leftCatch = x < width * 0.13 ? 0.5 : 0;
+          const rimScale = 0.32 + 0.68 * smoothstep(width * 0.42, width * 0.7, x);
+          value += (0.55 + 0.58 * Math.exp(-toMoon / (width * 0.2))) * rimScale + leftCatch;
+        }
         farMask[i] = 1;
       } else {
         const distance = Math.hypot(x - moonX, (y - moonY) * 1.12);
@@ -511,7 +559,7 @@ export function createScene(width: number, height: number, seed = 7): Scene {
           2.55 * Math.exp(-distance / 32) +
           1.85 * Math.exp(-distance / 11) +
           0.65 * Math.exp(-Math.abs(distance - moonR * 2.1) / 3.2);
-        const haze = (2.2 * Math.exp(-toMoon / (width * 0.22)) + 0.75) * nearHorizon;
+        const haze = (2.15 * Math.exp(-toMoon / (width * 0.22)) + 0.35) * nearHorizon;
         value = sky + glow + haze;
         if (distance <= moonR) {
           // Moon disc with soft craters and faint lower-left limb shading.
@@ -541,13 +589,14 @@ export function createScene(width: number, height: number, seed = 7): Scene {
     skyMask[i] = 0;
   };
 
-  /* Clustered distant treeline silhouettes along parts of the far ridge. */
+  /* Clustered distant treeline silhouettes along lower slopes (skipping rocky peaks above treeline). */
   for (let x = 3; x < width - 3; x += 3 + Math.floor(random() * 5)) {
+    if (horizon - farTop[x]! > 13) continue;
     // Group into natural wooded patches with open moorland clearings between them.
     if (noise1(x / 18, seed + 40) < 0.42 || random() < 0.35) continue;
     const tall = 2 + Math.floor(random() * 3);
     const foot = farTop[x]! + 1;
-    const farLit = 2.45 + 1.05 * Math.exp(-Math.abs(x - moonX) / (width * 0.16));
+    const farLit = 2.4 + 1.05 * Math.exp(-Math.abs(x - moonX) / (width * 0.16));
     for (let row = 0; row < tall; row += 1) {
       const half = row === 0 ? 0 : Math.min(2, Math.floor((row + 1) * 0.6));
       for (let dx = -half; dx <= half; dx += 1) {
@@ -804,7 +853,7 @@ export function createScene(width: number, height: number, seed = 7): Scene {
 
   const nearX = width * (compact ? 0.91 : 0.93);
   const farX = width * 0.04;
-  const poleHeight = compact ? 48 : 54;
+  const poleHeight = compact ? 46 : 52;
   interface Pole {
     x: number;
     top: number;
@@ -819,7 +868,7 @@ export function createScene(width: number, height: number, seed = 7): Scene {
     const depth = 1 / (1 + 0.55 * k);
     if (depth < 0.16) break;
     const x = Math.round(farX + (nearX - farX) * depth);
-    let foot = Math.round(height - (compact ? 43 : 46) + 27 * Math.pow(depth, 1.3));
+    let foot = Math.round(height - (compact ? 42 : 44) + 27 * Math.pow(depth, 1.3));
     if (x >= 0 && x < width) foot = Math.max(foot, midTop[x]! + 2);
     const tall = Math.round(poleHeight * depth);
     poles.push({ x, top: foot - tall, foot, depth, arm: Math.max(2, Math.round(8 * depth)) });
