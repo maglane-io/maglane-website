@@ -4,13 +4,13 @@
 
 /*
  * Editorial layout (flat colour blocks, captioned frames, mono captions) in the
- * magpie-frontend palette: graphite surfaces, the green primary scale, Geist.
+ * maglane-frontend palette: graphite surfaces, the green primary scale, Geist.
  */
 
 :root {
   color-scheme: dark;
 
-  /* magpie-frontend primary scale */
+  /* maglane-frontend primary scale */
   --p-50: #e3f2ec;
   --p-100: #b8ddd1;
   --p-200: #8cc8b5;
@@ -23,7 +23,7 @@
   --p-900: #183e31;
   --p-950: #12302a;
 
-  /* magpie-frontend surfaces */
+  /* maglane-frontend surfaces */
   --bg: #191919;
   --band: #111113;
   --panel: #161719;

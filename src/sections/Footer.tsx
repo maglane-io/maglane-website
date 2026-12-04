@@ -56,7 +56,7 @@ export default function Footer() {
           </div>
         </div>
         <div className="foot-base">
-          <span>© {new Date().getFullYear()} Magpie · AGPL-3.0</span>
+          <span>© {new Date().getFullYear()} Maglane · AGPL-3.0</span>
           <span>
             made by{' '}
             <a href={LINKS.author} target="_blank" rel="noopener noreferrer">

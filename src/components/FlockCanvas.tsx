@@ -13,7 +13,7 @@ const SOURCE_GLYPHS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '.', ':
 const ALIVE_RATIO = 0.62;
 const MAX_PARTICLES = 420;
 
-/* The section sits on --p-900; colours come from the magpie-frontend palette. */
+/* The section sits on --p-900; colours come from the maglane-frontend palette. */
 const COLOR = {
   dim: 'rgba(249, 243, 240, 0.3)',
   cream: '#f9f3f0',
