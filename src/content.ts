@@ -1,19 +1,19 @@
 export const LINKS = {
-  github: 'https://github.com/Magpie-Tools/magpie',
+  github: 'https://github.com/maglane-io/maglane',
   docs: '/docs/',
   firstProxy: '/docs/learn/first-proxy',
   installation: '/docs/getting-started/installation',
   deployment: '/docs/operations/deployment',
   discord: 'https://discord.gg/7FWAGXzhkC',
-  license: 'https://github.com/Magpie-Tools/magpie/blob/master/LICENSE',
-  issues: 'https://github.com/Magpie-Tools/magpie/issues',
+  license: 'https://github.com/maglane-io/maglane/blob/master/LICENSE',
+  issues: 'https://github.com/maglane-io/maglane/issues',
   author: 'https://github.com/Kuucheen',
 } as const;
 
 export type OperatingSystem = 'macos' | 'linux' | 'windows';
 
-const UNIX_INSTALL = 'curl -fsSL https://magpie.tools/install.sh | bash';
-const WINDOWS_INSTALL = 'irm https://magpie.tools/install.ps1 | iex';
+const UNIX_INSTALL = 'curl -fsSL https://maglane.io/install.sh | bash';
+const WINDOWS_INSTALL = 'irm https://maglane.io/install.ps1 | iex';
 
 export const INSTALL: Record<OperatingSystem, { label: string; command: string; prompt: string }> = {
   macos: { label: 'macOS', command: UNIX_INSTALL, prompt: '$' },
@@ -34,19 +34,19 @@ export function detectOperatingSystem(): OperatingSystem {
 /* Keep in sync with the FAQPage JSON-LD in index.html. */
 export const FAQS: { question: string; answer: string }[] = [
   {
-    question: 'What is Magpie?',
+    question: 'What is Maglane?',
     answer:
-      'Magpie is a self-hosted, multi-user proxy manager. It collects proxies from web sources and imports, checks which ones work, tracks their health and reputation, and serves the healthy ones through rotating proxy endpoints.',
+      'Maglane is a self-hosted, multi-user proxy manager. It collects proxies from web sources and imports, checks which ones work, tracks their health and reputation, and serves the healthy ones through rotating proxy endpoints.',
   },
   {
-    question: 'How do I install Magpie?',
+    question: 'How do I install Maglane?',
     answer:
-      'Run the one-command installer for macOS, Linux, or Windows PowerShell. It creates a magpie/ directory, generates credentials, and starts the stack with Docker Compose. You can also clone the repository and run Docker Compose yourself.',
+      'Run the one-command installer for macOS, Linux, or Windows PowerShell. It creates a maglane/ directory, generates credentials, and starts the stack with Docker Compose. You can also clone the repository and run Docker Compose yourself.',
   },
   {
-    question: 'Does installing Magpie give me a working proxy pool?',
+    question: 'Does installing Maglane give me a working proxy pool?',
     answer:
-      'No. Magpie manages the proxies you import or discover from sources you configure. It does not ship a proxy pool.',
+      'No. Maglane manages the proxies you import or discover from sources you configure. It does not ship a proxy pool.',
   },
   {
     question: 'Which protocols are supported?',
@@ -54,7 +54,7 @@ export const FAQS: { question: string; answer: string }[] = [
       'HTTP, HTTPS, SOCKS4, and SOCKS5 proxies. Rotating endpoints support TCP, QUIC, and HTTP/3 transports where applicable. IPv4, IPv6, and provider hostnames can be imported, checked, and rotated.',
   },
   {
-    question: 'Can my team share one Magpie instance?',
+    question: 'Can my team share one Maglane instance?',
     answer:
       'Yes. Accounts join workspaces with owner, admin, operator, or viewer roles. Workspaces own the proxies, rotating endpoints, and alert rules.',
   },
@@ -64,7 +64,7 @@ export const FAQS: { question: string; answer: string }[] = [
       'It encrypts proxy credentials stored in PostgreSQL. Keep it unchanged and backed up. If it changes or is lost, previously stored credentials cannot be decrypted.',
   },
   {
-    question: 'Is Magpie open source?',
-    answer: 'Yes. Magpie is licensed under the GNU Affero General Public License v3.0.',
+    question: 'Is Maglane open source?',
+    answer: 'Yes. Maglane is licensed under the GNU Affero General Public License v3.0.',
   },
 ];

@@ -4,7 +4,7 @@ import ScrapeIllustration from '../illustrations/ScrapeIllustration';
 
 export default function Features() {
   return (
-    <section className="sec" id="features" aria-label="What Magpie does">
+    <section className="sec" id="features" aria-label="What Maglane does">
       <div className="wrap feat-grid">
         <article className="feat-col">
           <ScrapeIllustration />

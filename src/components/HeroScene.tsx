@@ -48,7 +48,7 @@ function packPalette() {
 }
 
 /**
- * Pixel-art backdrop for the hero. Click the scene to scatter the magpies on
+ * Pixel-art backdrop for the hero. Click the scene to scatter the birds on
  * the wires; anywhere else sends a burst of packets down the line.
  */
 export default function HeroScene() {
