@@ -89,7 +89,7 @@ export default function RotateIllustration() {
                 :20000
               </text>
               <text className="rot-label" x={ENDPOINT.x + ENDPOINT.w / 2} y={ENDPOINT.y + ENDPOINT.h + 18} textAnchor="middle">
-                magpie
+                maglane
               </text>
             </svg>
           </div>

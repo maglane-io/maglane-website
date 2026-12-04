@@ -1,7 +1,7 @@
 /*
  * Hero backdrop: a dithered pixel-art dusk over a moonlit valley, in the
- * magpie-frontend green scale. Telegraph wires carry packets of light between
- * receding poles, magpies perch, bob, hop and scatter on click, swaying grass
+ * maglane-frontend green scale. Telegraph wires carry packets of light between
+ * receding poles, birds perch, bob, hop and scatter on click, swaying grass
  * catches the breeze, and hillside cottages glow quietly across the horizon.
  *
  * Shading is worked out in "levels" on the RAMP below (0 = darkest, 12 =
@@ -120,7 +120,7 @@ export const PERCHED = sprite(
   8
 );
 
-/* Tail cocked higher (classic magpie balance flick). */
+/* Tail cocked higher (perched balance flick). */
 const PERCHED_TAIL_UP = sprite(
   [
     '..........kk..',
@@ -410,7 +410,7 @@ export interface Scene {
   moonX: number;
   moonY: number;
   birdTarget: number;
-  /** Rows that passing magpies fly along; kept below the hero text. */
+  /** Rows below the hero text where passing birds fly. */
   flyBand: [number, number];
   horizon: number;
   time: number;
@@ -1118,7 +1118,7 @@ export function setTextAreas(scene: Scene, rects: Rect[]) {
   }
   for (const star of scene.stars) star.hidden = calm[star.i]! > 0.02;
 
-  // Passing magpies cross the full width, so keep them under the lowest text.
+  // Passing birds cross the full width, so keep them under the lowest text.
   const textBottom = rects.reduce((lowest, rect) => Math.max(lowest, rect.y + rect.h), 0);
   const high = scene.horizon - 6;
   scene.flyBand = [Math.min(high - 2, Math.max(scene.flyBand[0], textBottom + 6)), high];
@@ -1174,7 +1174,7 @@ export function stepScene(scene: Scene, dt: number) {
     return bird.vx > 0 ? bird.x < width + 16 : bird.x > Math.round(width * 0.35);
   });
 
-  /* Passing magpies & perched comings/goings. */
+  /* Passing birds & perched comings/goings. */
   scene.nextPass -= dt;
   if (scene.nextPass <= 0) {
     spawnPass(scene);
@@ -1531,7 +1531,7 @@ export function renderScene(scene: Scene) {
     }
   }
 
-  /* 12. Magpies on the wires and in flight. */
+  /* 12. Birds on the wires and in flight. */
   for (const bird of scene.birds) {
     if (bird.state === 'perched') {
       const art =

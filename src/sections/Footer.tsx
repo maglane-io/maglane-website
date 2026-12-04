@@ -1,10 +1,6 @@
 import { Logo } from '../components/Logo';
 import { LINKS } from '../content';
 
-interface FooterProps {
-  onManageAnalytics?: () => void;
-}
-
 const COLUMNS = [
   {
     title: 'product',
@@ -26,7 +22,7 @@ const COLUMNS = [
   },
 ];
 
-export default function Footer({ onManageAnalytics }: FooterProps) {
+export default function Footer() {
   return (
     <footer className="foot">
       <div className="wrap">
@@ -54,20 +50,13 @@ export default function Footer({ onManageAnalytics }: FooterProps) {
                       </li>
                     );
                   })}
-                  {column.title === 'community' && onManageAnalytics ? (
-                    <li>
-                      <button type="button" className="foot-btn" onClick={onManageAnalytics}>
-                        Privacy choices
-                      </button>
-                    </li>
-                  ) : null}
                 </ul>
               </div>
             ))}
           </div>
         </div>
         <div className="foot-base">
-          <span>© {new Date().getFullYear()} Magpie · AGPL-3.0</span>
+          <span>© {new Date().getFullYear()} Maglane · AGPL-3.0</span>
           <span>
             made by{' '}
             <a href={LINKS.author} target="_blank" rel="noopener noreferrer">
