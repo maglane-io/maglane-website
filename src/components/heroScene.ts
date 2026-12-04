@@ -77,7 +77,14 @@ const CALM_DIM = 0.4;
 const CALM_CLOUDS = 0.78;
 const CALM_FALLOFF = 24;
 
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((value) => (value + 0.5) / 16);
+const BAYER = Float32Array.from(
+  [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5],
+  (value) => (value + 0.5) / 16
+);
+const TRAIL = Uint8Array.from([TOP, 10, 8, 6, 4.5], shade);
+const HALO_COL = shade(6.5);
+const STAR_CEIL = shade(3);
+const SILHOUETTE = shade(1);
 
 /* ----------------------------------------------------------------- sprites */
 
@@ -262,17 +269,37 @@ function noise1(x: number, seed: number) {
   return hash(i, 0, seed) * (1 - f) + hash(i + 1, 0, seed) * f;
 }
 
-/** Value noise that repeats every `period` lattice cells along x. */
-function noise2(x: number, y: number, period: number, seed: number) {
-  const ix = Math.floor(x);
-  const iy = Math.floor(y);
-  const fx = smooth(x - ix);
-  const fy = smooth(y - iy);
-  const x0 = ((ix % period) + period) % period;
-  const x1 = (x0 + 1) % period;
-  const top = hash(x0, iy, seed) * (1 - fx) + hash(x1, iy, seed) * fx;
-  const bottom = hash(x0, iy + 1, seed) * (1 - fx) + hash(x1, iy + 1, seed) * fx;
-  return top * (1 - fy) + bottom * fy;
+interface PeriodicXTable {
+  x0: Int16Array;
+  x1: Int16Array;
+  fx: Float32Array;
+  row: Float32Array;
+  period: number;
+}
+
+function makePeriodicXTable(width: number, period: number): PeriodicXTable {
+  const x0 = new Int16Array(width);
+  const x1 = new Int16Array(width);
+  const fx = new Float32Array(width);
+  for (let x = 0; x < width; x += 1) {
+    const u = (x / width) * period;
+    const ix = Math.floor(u);
+    const wrapped = ((ix % period) + period) % period;
+    x0[x] = wrapped;
+    x1[x] = (wrapped + 1) % period;
+    fx[x] = smooth(u - ix);
+  }
+  return { x0, x1, fx, row: new Float32Array(period), period };
+}
+
+function fillPeriodicRow(table: PeriodicXTable, yScaled: number, seed: number) {
+  const iy = Math.floor(yScaled);
+  const fy = smooth(yScaled - iy);
+  const invFy = 1 - fy;
+  const { period, row } = table;
+  for (let k = 0; k < period; k += 1) {
+    row[k] = hash(k, iy, seed) * invFy + hash(k, iy + 1, seed) * fy;
+  }
 }
 
 function ridge1(x: number, seed: number) {
@@ -402,6 +429,9 @@ export interface Scene {
   height: number;
   /** Final palette index per pixel, refreshed by renderScene. */
   idx: Uint8Array;
+  /** Pre-dithered static base + calm buffer copied each frame before dynamic layers. */
+  staticIdx: Uint8Array;
+  staticBaked: boolean;
   base: Float32Array;
   cloudTex: Float32Array;
   cloudGain: Float32Array;
@@ -448,6 +478,290 @@ export interface Scene {
   nextArrival: number;
   nextDistantFlock: number;
   random: () => number;
+}
+
+function fillStaticBase(
+  width: number,
+  height: number,
+  horizon: number,
+  moonX: number,
+  moonY: number,
+  moonR: number,
+  seed: number,
+  frontTop: Int16Array,
+  midTop: Int16Array,
+  farTop: Int16Array,
+  waterTop: Int16Array,
+  waterBottom: Int16Array,
+  base: Float32Array,
+  skyMask: Uint8Array,
+  farMask: Uint8Array
+) {
+  const exp15 = new Float32Array(width);
+  const exp16 = new Float32Array(width);
+  const exp18 = new Float32Array(width);
+  const exp20 = new Float32Array(width);
+  const exp22 = new Float32Array(width);
+  const exp35 = new Float32Array(width);
+  const farBaseX = new Float32Array(width);
+  const farRimX = new Float32Array(width);
+  const hazeX = new Float32Array(width);
+  for (let x = 0; x < width; x += 1) {
+    const toMoon = Math.abs(x - moonX);
+    exp15[x] = Math.exp(-toMoon / (width * 0.15));
+    exp16[x] = Math.exp(-toMoon / (width * 0.16));
+    exp18[x] = Math.exp(-toMoon / (width * 0.18));
+    exp20[x] = Math.exp(-toMoon / (width * 0.2));
+    exp22[x] = Math.exp(-toMoon / (width * 0.22));
+    exp35[x] = Math.exp(-toMoon / (width * 0.35));
+    hazeX[x] = 2.15 * exp22[x]! + 0.35;
+
+    const u = x / width;
+    const slope = (farTop[Math.min(width - 1, x + 2)]! - farTop[Math.max(0, x - 2)]!) / 4;
+    const a1FacetZone = 1 - smoothstep(0.61, 0.7, u);
+    const litFace =
+      slope > 0.08
+        ? clamp(slope * (0.9 + 0.4 * a1FacetZone), 0, 1.35) * (0.28 + 0.72 * exp35[x]!)
+        : 0;
+    const shadowFace = slope < -0.1 ? clamp(slope * (0.52 * a1FacetZone + 0.12), -0.5, 0) : 0;
+    farBaseX[x] = 2.42 + 1.3 * exp16[x]! + litFace + shadowFace;
+    const leftCatch = x < width * 0.13 ? 0.5 : 0;
+    const rimScale = 0.32 + 0.68 * smoothstep(width * 0.42, width * 0.7, x);
+    farRimX[x] = (0.55 + 0.58 * exp20[x]!) * rimScale + leftCatch;
+  }
+
+  const inv24 = 1 / 24;
+  const inv18 = 1 / 18;
+  const inv16 = 1 / 16;
+  const inv32 = 1 / 32;
+  const inv11 = 1 / 11;
+  const inv3p2 = 1 / 3.2;
+  const ringTarget = moonR * 2.1;
+
+  for (let y = 0; y < height; y += 1) {
+    const t = clamp(y / horizon, 0, 1);
+    const sky = 0.85 + 3.7 * Math.pow(t, 2.05);
+    const nearHorizon = Math.exp(-Math.max(0, horizon - y) / 14);
+    const fade = smoothstep(height - FADE_ROWS, height - 3, y);
+    const dyRaw = y - moonY;
+    const dyScaled = dyRaw * 1.12;
+    const dyScaledSq = dyScaled * dyScaled;
+    const row = y * width;
+
+    for (let x = 0; x < width; x += 1) {
+      const i = row + x;
+      let value: number;
+      const ft = frontTop[x]!;
+      const mt = midTop[x]!;
+
+      if (y >= ft) {
+        const depthInGround = Math.min(1, (y - ft) * inv18);
+        value = 1.45 - 0.15 * depthInGround + 0.32 * (noise1(x / 3 + y * 7.3, seed + 6) - 0.5);
+        if (y === ft) value += 0.25 + 0.38 * exp22[x]!;
+      } else if (y >= mt) {
+        const depthFade = Math.min(1, (y - mt) * inv16);
+        value = 2.15 + 0.65 * exp15[x]! - 0.35 * depthFade;
+        if (y === mt) value += 0.42 + 0.35 * exp18[x]!;
+      } else if (y >= waterTop[x]! && y < waterBottom[x]!) {
+        const wt = clamp((y - waterTop[x]!) / Math.max(1, waterBottom[x]! - waterTop[x]!), 0, 1);
+        value = 1.15 + 0.45 * (1 - wt) + 1.05 * exp15[x]! * (0.45 + 0.55 * (1 - wt));
+      } else if (y >= farTop[x]!) {
+        const depthFade = Math.min(1, (y - farTop[x]!) * inv24);
+        value = farBaseX[x]! - 0.3 * depthFade;
+        if (y === farTop[x]) value += farRimX[x]!;
+        farMask[i] = 1;
+      } else {
+        const dx = x - moonX;
+        const distance = Math.sqrt(dx * dx + dyScaledSq);
+        let glow = 2.55 * Math.exp(-distance * inv32);
+        if (distance < 115) {
+          glow += 1.85 * Math.exp(-distance * inv11);
+          const ringDiff = Math.abs(distance - ringTarget);
+          if (ringDiff < 32) {
+            const toUpperLeft = ((-dx - dyRaw) * Math.SQRT1_2) / (distance > 1 ? distance : 1);
+            const ringArc = smoothstep(-0.1, 0.7, toUpperLeft);
+            if (ringArc > 0) glow += ringArc * 0.65 * Math.exp(-ringDiff * inv3p2);
+          }
+        }
+        value = sky + 0.8 * glow + hazeX[x]! * nearHorizon;
+        if (distance <= moonR) {
+          const crater =
+            (dx + 2) ** 2 + (dyRaw + 1) ** 2 <= 2.4 ||
+            (dx - 2.3) ** 2 + (dyRaw - 2) ** 2 <= 1.5 ||
+            (dx + 0.5) ** 2 + (dyRaw - 2.5) ** 2 <= 1.1;
+          const limb = distance > moonR - 1.1 && dx < 0 && dyRaw > 0 ? 0.55 : 0;
+          value = crater ? TOP - 0.75 : TOP - limb;
+        }
+        skyMask[i] = 1;
+      }
+
+      base[i] = value + (BOTTOM_LEVEL - value) * fade;
+    }
+  }
+}
+
+function fillCloudLayer2(
+  width: number,
+  topY: number,
+  rows: number,
+  fadeEndY: number,
+  fadeSpan: number,
+  moonX: number,
+  moonY: number,
+  invMoonDecay: number,
+  gainBase: number,
+  gainMoon: number,
+  sideBase: number,
+  sideSpan: number,
+  sideEdge0: number,
+  sideEdge1: number,
+  t1: PeriodicXTable,
+  t2: PeriodicXTable,
+  yDiv1: number,
+  yDiv2: number,
+  w1: number,
+  w2: number,
+  seed1: number,
+  seed2: number,
+  sEdge0: number,
+  sEdge1: number,
+  skyMask: Uint8Array,
+  tex: Float32Array,
+  gain: Float32Array
+) {
+  const sideX = new Float32Array(width);
+  for (let x = 0; x < width; x += 1) {
+    sideX[x] = sideBase + sideSpan * smoothstep(sideEdge0, sideEdge1, x);
+  }
+  const { x0: x0a, x1: x1a, fx: fxa, row: rowA } = t1;
+  const { x0: x0b, x1: x1b, fx: fxb, row: rowB } = t2;
+  const invSmooth = 1 / (sEdge1 - sEdge0);
+
+  for (let row = 0; row < rows; row += 1) {
+    const y = topY + row;
+    const band = smoothstep(topY, topY + 16, y) * (1 - smoothstep(fadeEndY - fadeSpan, fadeEndY, y));
+    fillPeriodicRow(t1, y / yDiv1, seed1);
+    fillPeriodicRow(t2, y / yDiv2, seed2);
+    const dySq = (y - moonY) * (y - moonY);
+    const dstRow = row * width;
+    const skyRow = y * width;
+    for (let x = 0; x < width; x += 1) {
+      const f1 = fxa[x]!;
+      const n1 = rowA[x0a[x]!]! * (1 - f1) + rowA[x1a[x]!]! * f1;
+      const f2 = fxb[x]!;
+      const n2 = rowB[x0b[x]!]! * (1 - f2) + rowB[x1b[x]!]! * f2;
+      const n = w1 * n1 + w2 * n2;
+      const u = (n - sEdge0) * invSmooth;
+      tex[dstRow + x] = u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+
+      if (band <= 0 || !skyMask[skyRow + x]) continue;
+      const dx = x - moonX;
+      const distance = Math.sqrt(dx * dx + dySq);
+      gain[dstRow + x] = band * sideX[x]! * (gainBase + gainMoon * Math.exp(-distance * invMoonDecay));
+    }
+  }
+}
+
+function fillCloudLayer3(
+  width: number,
+  topY: number,
+  rows: number,
+  horizon: number,
+  moonX: number,
+  moonY: number,
+  seed: number,
+  skyMask: Uint8Array,
+  tex: Float32Array,
+  gain: Float32Array
+) {
+  const p1 = Math.max(2, Math.round(width / 66));
+  const t1 = makePeriodicXTable(width, p1);
+  const t2 = makePeriodicXTable(width, p1 * 2);
+  const t4 = makePeriodicXTable(width, p1 * 4);
+  const sideX = new Float32Array(width);
+  for (let x = 0; x < width; x += 1) {
+    sideX[x] = 0.24 + 0.76 * smoothstep(width * 0.16, width * 0.68, x);
+  }
+  const inv42 = 1 / 42;
+  const invSmooth = 1 / (0.78 - 0.51);
+  const { x0: x0a, x1: x1a, fx: fxa, row: rowA } = t1;
+  const { x0: x0b, x1: x1b, fx: fxb, row: rowB } = t2;
+  const { x0: x0c, x1: x1c, fx: fxc, row: rowC } = t4;
+
+  for (let row = 0; row < rows; row += 1) {
+    const y = topY + row;
+    const band = smoothstep(topY, topY + 16, y) * (1 - smoothstep(horizon - 18, horizon - 4, y));
+    fillPeriodicRow(t1, y / 5.2, seed + 10);
+    fillPeriodicRow(t2, y / 2.6, seed + 11);
+    fillPeriodicRow(t4, y / 1.4, seed + 12);
+    const dySq = (y - moonY) * (y - moonY);
+    const dstRow = row * width;
+    const skyRow = y * width;
+    for (let x = 0; x < width; x += 1) {
+      const f1 = fxa[x]!;
+      const n1 = rowA[x0a[x]!]! * (1 - f1) + rowA[x1a[x]!]! * f1;
+      const f2 = fxb[x]!;
+      const n2 = rowB[x0b[x]!]! * (1 - f2) + rowB[x1b[x]!]! * f2;
+      const f4 = fxc[x]!;
+      const n4 = rowC[x0c[x]!]! * (1 - f4) + rowC[x1c[x]!]! * f4;
+      const n = 0.52 * n1 + 0.31 * n2 + 0.17 * n4;
+      const u = (n - 0.51) * invSmooth;
+      tex[dstRow + x] = u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+
+      if (band <= 0 || !skyMask[skyRow + x]) continue;
+      const dx = x - moonX;
+      const distance = Math.sqrt(dx * dx + dySq);
+      gain[dstRow + x] = band * sideX[x]! * (1.15 + 3.4 * Math.exp(-distance * inv42));
+    }
+  }
+}
+
+function fillMistLayer(
+  width: number,
+  mistTop: number,
+  mistRows: number,
+  moonX: number,
+  seed: number,
+  farTop: Int16Array,
+  midTop: Int16Array,
+  frontTop: Int16Array,
+  farMask: Uint8Array,
+  mistTex: Float32Array,
+  mistGain: Float32Array
+) {
+  const pMist = Math.max(2, Math.round(width / 56));
+  const t1 = makePeriodicXTable(width, pMist);
+  const t2 = makePeriodicXTable(width, pMist * 2);
+  const mistMoonX = new Float32Array(width);
+  for (let x = 0; x < width; x += 1) {
+    mistMoonX[x] = 0.45 + 0.75 * Math.exp(-Math.abs(x - moonX) / (width * 0.26));
+  }
+  const inv28 = 1 / 28;
+  const invSmooth = 1 / (0.82 - 0.45);
+  const { x0: x0a, x1: x1a, fx: fxa, row: rowA } = t1;
+  const { x0: x0b, x1: x1b, fx: fxb, row: rowB } = t2;
+
+  for (let row = 0; row < mistRows; row += 1) {
+    const y = mistTop + row;
+    fillPeriodicRow(t1, y / 4.0, seed + 30);
+    fillPeriodicRow(t2, y / 2.2, seed + 31);
+    const dstRow = row * width;
+    const imgRow = y * width;
+    for (let x = 0; x < width; x += 1) {
+      const f1 = fxa[x]!;
+      const n1 = rowA[x0a[x]!]! * (1 - f1) + rowA[x1a[x]!]! * f1;
+      const f2 = fxb[x]!;
+      const n2 = rowB[x0b[x]!]! * (1 - f2) + rowB[x1b[x]!]! * f2;
+      const n = 0.65 * n1 + 0.35 * n2;
+      const u = (n - 0.45) * invSmooth;
+      mistTex[dstRow + x] = u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+
+      if (y < farTop[x]! + 2 || y >= frontTop[x]! - 1) continue;
+      const dv = y - (midTop[x]! - 2);
+      const vertical = Math.exp(-(dv * dv) * inv28);
+      mistGain[dstRow + x] = vertical * mistMoonX[x]! * (farMask[imgRow + x] ? 0.9 : 0.45);
+    }
+  }
 }
 
 export function createScene(width: number, height: number, seed = 7): Scene {
@@ -517,78 +831,23 @@ export function createScene(width: number, height: number, seed = 7): Scene {
   const base = new Float32Array(size);
   const skyMask = new Uint8Array(size);
   const farMask = new Uint8Array(size);
-  for (let y = 0; y < height; y += 1) {
-    const t = clamp(y / horizon, 0, 1);
-    const sky = 0.85 + 3.7 * Math.pow(t, 2.05);
-    const nearHorizon = Math.exp(-Math.max(0, horizon - y) / 14);
-    for (let x = 0; x < width; x += 1) {
-      const i = y * width + x;
-      const toMoon = Math.abs(x - moonX);
-      let value: number;
-
-      if (y >= frontTop[x]!) {
-        const depthInGround = clamp((y - frontTop[x]!) / 18, 0, 1);
-        value = 1.45 - 0.15 * depthInGround + 0.32 * (noise1(x / 3 + y * 7.3, seed + 6) - 0.5);
-        // Subtle moonlight sheen on the crest of the near hill toward the moon.
-        if (y === frontTop[x]) value += 0.25 + 0.38 * Math.exp(-toMoon / (width * 0.22));
-      } else if (y >= midTop[x]!) {
-        const slopeGlow = 0.65 * Math.exp(-toMoon / (width * 0.15));
-        const depthFade = clamp((y - midTop[x]!) / 16, 0, 1);
-        value = 2.15 + slopeGlow - 0.35 * depthFade;
-        if (y === midTop[x]) value += 0.42 + 0.35 * Math.exp(-toMoon / (width * 0.18));
-      } else if (y >= waterTop[x]! && y < waterBottom[x]!) {
-        // Glassy moonlit valley lake with a natural sloped shoreline (zero vertical seam).
-        const wt = clamp((y - waterTop[x]!) / Math.max(1, waterBottom[x]! - waterTop[x]!), 0, 1);
-        const moonBand = Math.exp(-toMoon / (width * 0.15));
-        value = 1.15 + 0.45 * (1 - wt) + 1.05 * moonBand * (0.45 + 0.55 * (1 - wt));
-      } else if (y >= farTop[x]!) {
-        const depthFade = clamp((y - farTop[x]!) / 24, 0, 1);
-        const u = x / width;
-        const slope = (farTop[Math.min(width - 1, x + 2)]! - farTop[Math.max(0, x - 2)]!) / 4;
-        // Faceted rock shading on the climbing left face, blending into a smoother moonlit descent on the right.
-        const a1FacetZone = 1 - smoothstep(0.61, 0.7, u);
-        const litFace =
-          slope > 0.08
-            ? clamp(slope * (0.9 + 0.4 * a1FacetZone), 0, 1.35) * (0.28 + 0.72 * Math.exp(-toMoon / (width * 0.35)))
-            : 0;
-        const shadowFace = slope < -0.1 ? clamp(slope * (0.52 * a1FacetZone + 0.12), -0.5, 0) : 0;
-        value = 2.42 + 1.3 * Math.exp(-toMoon / (width * 0.16)) + litFace + shadowFace - 0.3 * depthFade;
-        if (y === farTop[x]) {
-          const leftCatch = x < width * 0.13 ? 0.5 : 0;
-          const rimScale = 0.32 + 0.68 * smoothstep(width * 0.42, width * 0.7, x);
-          value += (0.55 + 0.58 * Math.exp(-toMoon / (width * 0.2))) * rimScale + leftCatch;
-        }
-        farMask[i] = 1;
-      } else {
-        const distance = Math.hypot(x - moonX, (y - moonY) * 1.12);
-        // Halo ring only as a short arc on the upper left, fading out elsewhere.
-        const toUpperLeft = (-(x - moonX) - (y - moonY)) * Math.SQRT1_2 / Math.max(1, distance);
-        const ringArc = smoothstep(-0.1, 0.7, toUpperLeft);
-        const glow =
-          0.8 *
-          (2.55 * Math.exp(-distance / 32) +
-            1.85 * Math.exp(-distance / 11) +
-            ringArc * 0.65 * Math.exp(-Math.abs(distance - moonR * 2.1) / 3.2));
-        const haze = (2.15 * Math.exp(-toMoon / (width * 0.22)) + 0.35) * nearHorizon;
-        value = sky + glow + haze;
-        if (distance <= moonR) {
-          // Moon disc with soft craters and faint lower-left limb shading.
-          const dx = x - moonX;
-          const dy = y - moonY;
-          const crater =
-            (dx + 2) ** 2 + (dy + 1) ** 2 <= 2.4 ||
-            (dx - 2.3) ** 2 + (dy - 2) ** 2 <= 1.5 ||
-            (dx + 0.5) ** 2 + (dy - 2.5) ** 2 <= 1.1;
-          const limb = distance > moonR - 1.1 && dx < 0 && dy > 0 ? 0.55 : 0;
-          value = crater ? TOP - 0.75 : TOP - limb;
-        }
-        skyMask[i] = 1;
-      }
-
-      const fade = smoothstep(height - FADE_ROWS, height - 3, y);
-      base[i] = value + (BOTTOM_LEVEL - value) * fade;
-    }
-  }
+  fillStaticBase(
+    width,
+    height,
+    horizon,
+    moonX,
+    moonY,
+    moonR,
+    seed,
+    frontTop,
+    midTop,
+    farTop,
+    waterTop,
+    waterBottom,
+    base,
+    skyMask,
+    farMask
+  );
 
   /* Helper to stamp silhouette terrain flora into `base`. */
   const plant = (x: number, y: number, level: number) => {
@@ -767,25 +1026,7 @@ export function createScene(width: number, height: number, seed = 7): Scene {
   const cloudRows = Math.max(1, horizon - 4 - cloudTop);
   const cloudTex = new Float32Array(width * cloudRows);
   const cloudGain = new Float32Array(width * cloudRows);
-  const p1 = Math.max(2, Math.round(width / 66));
-  for (let row = 0; row < cloudRows; row += 1) {
-    const y = cloudTop + row;
-    const band = smoothstep(cloudTop, cloudTop + 16, y) * (1 - smoothstep(horizon - 18, horizon - 4, y));
-    for (let x = 0; x < width; x += 1) {
-      const u = (x / width) * p1;
-      const n =
-        0.52 * noise2(u, y / 5.2, p1, seed + 10) +
-        0.31 * noise2(u * 2, y / 2.6, p1 * 2, seed + 11) +
-        0.17 * noise2(u * 4, y / 1.4, p1 * 4, seed + 12);
-      cloudTex[row * width + x] = smoothstep(0.51, 0.78, n);
-
-      const i = y * width + x;
-      if (!skyMask[i]) continue;
-      const distance = Math.hypot(x - moonX, y - moonY);
-      const side = 0.24 + 0.76 * smoothstep(width * 0.16, width * 0.68, x);
-      cloudGain[row * width + x] = band * side * (1.15 + 3.4 * Math.exp(-distance / 42));
-    }
-  }
+  fillCloudLayer3(width, cloudTop, cloudRows, horizon, moonX, moonY, seed, skyMask, cloudTex, cloudGain);
 
   /* High-altitude wispy clouds drifting slowly above the moon band. */
   const highCloudTop = Math.max(0, moonY - 88);
@@ -793,47 +1034,42 @@ export function createScene(width: number, height: number, seed = 7): Scene {
   const highCloudTex = new Float32Array(width * highCloudRows);
   const highCloudGain = new Float32Array(width * highCloudRows);
   const pHigh = Math.max(2, Math.round(width / 92));
-  for (let row = 0; row < highCloudRows; row += 1) {
-    const y = highCloudTop + row;
-    const band = smoothstep(highCloudTop, highCloudTop + 16, y) * (1 - smoothstep(moonY - 26, moonY - 12, y));
-    for (let x = 0; x < width; x += 1) {
-      const u = (x / width) * pHigh;
-      const n =
-        0.6 * noise2(u, y / 3.8, pHigh, seed + 20) +
-        0.4 * noise2(u * 2, y / 2.0, pHigh * 2, seed + 21);
-      highCloudTex[row * width + x] = smoothstep(0.56, 0.84, n);
-
-      const i = y * width + x;
-      if (!skyMask[i]) continue;
-      const distance = Math.hypot(x - moonX, y - moonY);
-      const side = 0.35 + 0.65 * smoothstep(width * 0.2, width * 0.72, x);
-      highCloudGain[row * width + x] = band * side * (0.7 + 1.45 * Math.exp(-distance / 58));
-    }
-  }
+  fillCloudLayer2(
+    width,
+    highCloudTop,
+    highCloudRows,
+    moonY - 12,
+    14,
+    moonX,
+    moonY,
+    1 / 58,
+    0.7,
+    1.45,
+    0.35,
+    0.65,
+    width * 0.2,
+    width * 0.72,
+    makePeriodicXTable(width, pHigh),
+    makePeriodicXTable(width, pHigh * 2),
+    3.8,
+    2.0,
+    0.6,
+    0.4,
+    seed + 20,
+    seed + 21,
+    0.56,
+    0.84,
+    skyMask,
+    highCloudTex,
+    highCloudGain
+  );
 
   /* Drifting valley mist nestled between the far ridge and mid ridge. */
   const mistTop = Math.max(0, horizon - 14);
   const mistRows = Math.max(1, Math.min(height - FADE_ROWS, height - 26) - mistTop);
   const mistTex = new Float32Array(width * mistRows);
   const mistGain = new Float32Array(width * mistRows);
-  const pMist = Math.max(2, Math.round(width / 56));
-  for (let row = 0; row < mistRows; row += 1) {
-    const y = mistTop + row;
-    for (let x = 0; x < width; x += 1) {
-      const u = (x / width) * pMist;
-      const n =
-        0.65 * noise2(u, y / 4.0, pMist, seed + 30) +
-        0.35 * noise2(u * 2, y / 2.2, pMist * 2, seed + 31);
-      mistTex[row * width + x] = smoothstep(0.45, 0.82, n);
-
-      // Mist sits softly along the base of the far ridge & valley trough.
-      const valleyCenter = midTop[x]! - 2;
-      const vertical = Math.exp(-((y - valleyCenter) ** 2) / 28);
-      if (y < farTop[x]! + 2 || y >= frontTop[x]! - 1) continue;
-      const moonLight = 0.45 + 0.75 * Math.exp(-Math.abs(x - moonX) / (width * 0.26));
-      mistGain[row * width + x] = vertical * moonLight * (farMask[y * width + x] ? 0.9 : 0.45);
-    }
-  }
+  fillMistLayer(width, mistTop, mistRows, moonX, seed, farTop, midTop, frontTop, farMask, mistTex, mistGain);
 
   /* Stars in the dark upper sky. */
   const stars: Star[] = [];
@@ -989,6 +1225,8 @@ export function createScene(width: number, height: number, seed = 7): Scene {
     width,
     height,
     idx: new Uint8Array(size),
+    staticIdx: new Uint8Array(size),
+    staticBaked: false,
     calm: new Float32Array(size),
     base,
     cloudTex,
@@ -1043,6 +1281,22 @@ export function createScene(width: number, height: number, seed = 7): Scene {
   for (let n = 0; n < 4; n += 1) spawnPulse(scene, true);
 
   return scene;
+}
+
+function bakeStaticIdx(scene: Scene) {
+  const { width, height, base, calm, staticIdx } = scene;
+  for (let y = 0; y < height; y += 1) {
+    const row = y * width;
+    const bayerRow = (y & 3) * 4;
+    for (let x = 0; x < width; x += 1) {
+      let value = base[row + x]!;
+      const quiet = calm[row + x]!;
+      if (quiet > 0 && value > CALM_LEVEL) value -= (value - CALM_LEVEL) * quiet * CALM_DIM;
+      const index = Math.floor(value * SHADES + BAYER[bayerRow + (x & 3)]!);
+      staticIdx[row + x] = index < 0 ? 0 : index > TOP_SHADE ? TOP_SHADE : index;
+    }
+  }
+  scene.staticBaked = true;
 }
 
 function freeSlot(scene: Scene, near?: Slot) {
@@ -1171,6 +1425,7 @@ function spawnDistantFlock(scene: Scene) {
 export function setTextAreas(scene: Scene, rects: Rect[]) {
   const { width, height, calm } = scene;
   calm.fill(0);
+  const invFalloff = 1 / CALM_FALLOFF;
   for (const rect of rects) {
     const right = rect.x + rect.w - 1;
     const bottom = rect.y + rect.h - 1;
@@ -1179,11 +1434,21 @@ export function setTextAreas(scene: Scene, rects: Rect[]) {
     const x0 = Math.max(0, rect.x - CALM_FALLOFF);
     const x1 = Math.min(width - 1, right + CALM_FALLOFF);
     for (let y = y0; y <= y1; y += 1) {
-      const dy = Math.max(rect.y - y, 0, y - bottom);
+      const dy = y < rect.y ? rect.y - y : y > bottom ? y - bottom : 0;
+      const dySq = dy * dy;
+      const row = y * width;
       for (let x = x0; x <= x1; x += 1) {
-        const dx = Math.max(rect.x - x, 0, x - right);
-        const weight = 1 - smoothstep(0, CALM_FALLOFF, Math.hypot(dx, dy));
-        const i = y * width + x;
+        const dx = x < rect.x ? rect.x - x : x > right ? x - right : 0;
+        let weight: number;
+        if (dx === 0 && dy === 0) {
+          weight = 1;
+        } else {
+          const dist = dx === 0 ? dy : dy === 0 ? dx : Math.sqrt(dx * dx + dySq);
+          if (dist >= CALM_FALLOFF) continue;
+          const t = dist * invFalloff;
+          weight = 1 - t * t * (3 - 2 * t);
+        }
+        const i = row + x;
         if (weight > calm[i]!) calm[i] = weight;
       }
     }
@@ -1194,6 +1459,7 @@ export function setTextAreas(scene: Scene, rects: Rect[]) {
   const textBottom = rects.reduce((lowest, rect) => Math.max(lowest, rect.y + rect.h), 0);
   const high = scene.horizon - 6;
   scene.flyBand = [Math.min(high - 2, Math.max(scene.flyBand[0], textBottom + 6)), high];
+  bakeStaticIdx(scene);
 }
 
 /** Advance the simulation by `dt` seconds. */
@@ -1422,6 +1688,7 @@ export function renderScene(scene: Scene) {
     base,
     calm,
     idx,
+    staticIdx,
     cloudTex,
     cloudGain,
     cloudTop,
@@ -1444,31 +1711,66 @@ export function renderScene(scene: Scene) {
   const highCloudEnd = highCloudTop + highCloudRows;
   const mistEnd = mistTop + mistRows;
 
-  /* 1. Base dithered sky, hills, clouds, and drifting valley mist. */
-  for (let y = 0; y < height; y += 1) {
-    const row = y * width;
-    const bayerRow = (y & 3) * 4;
+  /* 1. Copy pre-dithered static sky/hills, then composite drifting clouds and valley mist only where present. */
+  if (!scene.staticBaked) bakeStaticIdx(scene);
+  idx.set(staticIdx);
+
+  const dynStart = Math.max(0, Math.min(cloudTop, highCloudTop, mistTop));
+  const dynEnd = Math.min(height, Math.max(cloudEnd, highCloudEnd, mistEnd));
+
+  for (let y = dynStart; y < dynEnd; y += 1) {
     const inClouds = y >= cloudTop && y < cloudEnd;
     const inHighClouds = y >= highCloudTop && y < highCloudEnd;
     const inMist = y >= mistTop && y < mistEnd;
+    if (!inClouds && !inHighClouds && !inMist) continue;
+
+    const row = y * width;
+    const bayerRow = (y & 3) * 4;
     const texRow = (y - cloudTop) * width;
     const highRow = (y - highCloudTop) * width;
     const mRow = (y - mistTop) * width;
+
     for (let x = 0; x < width; x += 1) {
-      let value = base[row + x]!;
-      const quiet = calm[row + x]!;
+      let delta = 0;
+      let quiet = -1;
       if (inClouds) {
-        const gain = cloudGain[texRow + x]! * (1 - quiet * CALM_CLOUDS);
-        if (gain > 0) value += gain * cloudTex[texRow + ((x + shift) % width)]!;
+        const rawGain = cloudGain[texRow + x]!;
+        if (rawGain > 0) {
+          let sx = x + shift;
+          if (sx >= width) sx -= width;
+          const tex = cloudTex[texRow + sx]!;
+          if (tex > 0) {
+            quiet = calm[row + x]!;
+            const gain = rawGain * (1 - quiet * CALM_CLOUDS);
+            if (gain > 0) delta += gain * tex;
+          }
+        }
       }
       if (inHighClouds) {
-        const gain = highCloudGain[highRow + x]! * (1 - quiet * CALM_CLOUDS);
-        if (gain > 0) value += gain * highCloudTex[highRow + ((x + highShift) % width)]!;
+        const rawGain = highCloudGain[highRow + x]!;
+        if (rawGain > 0) {
+          let sx = x + highShift;
+          if (sx >= width) sx -= width;
+          const tex = highCloudTex[highRow + sx]!;
+          if (tex > 0) {
+            if (quiet < 0) quiet = calm[row + x]!;
+            const gain = rawGain * (1 - quiet * CALM_CLOUDS);
+            if (gain > 0) delta += gain * tex;
+          }
+        }
       }
       if (inMist) {
         const gain = mistGain[mRow + x]!;
-        if (gain > 0) value += gain * mistTex[mRow + ((x + mistShift) % width)]!;
+        if (gain > 0) {
+          let sx = x + mistShift;
+          if (sx >= width) sx -= width;
+          const tex = mistTex[mRow + sx]!;
+          if (tex > 0) delta += gain * tex;
+        }
       }
+      if (delta === 0) continue;
+      let value = base[row + x]! + delta;
+      if (quiet < 0) quiet = calm[row + x]!;
       if (quiet > 0 && value > CALM_LEVEL) value -= (value - CALM_LEVEL) * quiet * CALM_DIM;
       const index = Math.floor(value * SHADES + BAYER[bayerRow + (x & 3)]!);
       idx[row + x] = index < 0 ? 0 : index > TOP_SHADE ? TOP_SHADE : index;
@@ -1514,7 +1816,7 @@ export function renderScene(scene: Scene) {
   for (const star of scene.stars) {
     const twinkle = 0.5 + 0.5 * Math.sin(time * star.rate + star.phase);
     if (star.hidden || twinkle < 0.3) continue;
-    if (idx[star.i]! > shade(3)) continue;
+    if (idx[star.i]! > STAR_CEIL) continue;
     idx[star.i] = shade(star.level + (twinkle > 0.85 ? 2 : 0));
   }
 
@@ -1525,10 +1827,9 @@ export function renderScene(scene: Scene) {
     if (bx < 1 || bx >= width - 1 || by < 1 || by >= height - 1) continue;
     if (calm[by * width + bx]! > 0.35) continue;
     const flap = Math.sin(time * 9 + bird.phase) > 0 ? -1 : 0;
-    const silhouette = shade(1);
-    idx[by * width + bx] = silhouette;
-    idx[(by + flap) * width + (bx - 1)] = silhouette;
-    idx[(by + flap) * width + (bx + 1)] = silhouette;
+    idx[by * width + bx] = SILHOUETTE;
+    idx[(by + flap) * width + (bx - 1)] = SILHOUETTE;
+    idx[(by + flap) * width + (bx + 1)] = SILHOUETTE;
   }
 
   /* 6. Warm cottage windows & gently curling chimney smoke. */
@@ -1583,8 +1884,6 @@ export function renderScene(scene: Scene) {
   }
 
   /* 11. Wire packets with soft luminous halo, dimming and shortening into the distance. */
-  const trail = [TOP, 10, 8, 6, 4.5].map(shade);
-  const haloCol = shade(6.5);
   for (const pulse of scene.pulses) {
     const points = scene.wires[pulse.wire]!;
     const head = Math.floor(pulse.pos);
@@ -1599,11 +1898,11 @@ export function renderScene(scene: Scene) {
       const x = points[p * 2]!;
       const y = points[p * 2 + 1]!;
       if (x < 0 || x >= width || y < 0 || y >= height) continue;
-      idx[y * width + x] = trail[Math.min(trail.length - 1, n + dim)]!;
+      idx[y * width + x] = TRAIL[Math.min(TRAIL.length - 1, n + dim)]!;
       // Subtle 1px halo above/below the bright packet head.
       if (n === 0 && bright) {
-        if (y > 0 && idx[(y - 1) * width + x]! < haloCol) idx[(y - 1) * width + x] = haloCol;
-        if (y < height - 1 && idx[(y + 1) * width + x]! < haloCol) idx[(y + 1) * width + x] = haloCol;
+        if (y > 0 && idx[(y - 1) * width + x]! < HALO_COL) idx[(y - 1) * width + x] = HALO_COL;
+        if (y < height - 1 && idx[(y + 1) * width + x]! < HALO_COL) idx[(y + 1) * width + x] = HALO_COL;
       }
     }
   }
