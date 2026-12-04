@@ -555,10 +555,14 @@ export function createScene(width: number, height: number, seed = 7): Scene {
         farMask[i] = 1;
       } else {
         const distance = Math.hypot(x - moonX, (y - moonY) * 1.12);
+        // Halo ring only as a short arc on the upper left, fading out elsewhere.
+        const toUpperLeft = (-(x - moonX) - (y - moonY)) * Math.SQRT1_2 / Math.max(1, distance);
+        const ringArc = smoothstep(-0.1, 0.7, toUpperLeft);
         const glow =
-          2.55 * Math.exp(-distance / 32) +
-          1.85 * Math.exp(-distance / 11) +
-          0.65 * Math.exp(-Math.abs(distance - moonR * 2.1) / 3.2);
+          0.8 *
+          (2.55 * Math.exp(-distance / 32) +
+            1.85 * Math.exp(-distance / 11) +
+            ringArc * 0.65 * Math.exp(-Math.abs(distance - moonR * 2.1) / 3.2));
         const haze = (2.15 * Math.exp(-toMoon / (width * 0.22)) + 0.35) * nearHorizon;
         value = sky + glow + haze;
         if (distance <= moonR) {
