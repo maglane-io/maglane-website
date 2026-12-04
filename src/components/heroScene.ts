@@ -51,6 +51,8 @@ const TOP = RAMP.length - 1;
 const TOP_SHADE = RAMP_PALETTE.length - 1;
 /** Poles further away than this (depth < 0.42) skip insulator flashes. */
 const FLASH_DEPTH = 0.42;
+/** Playback rate of the moon's reflection on the lake. */
+const LAKE_RIPPLE_SPEED = 0.35;
 
 /* Dedicated accent indices appended after the dithered green-to-cream ramp. */
 const ACCENTS = [
@@ -1487,10 +1489,12 @@ export function renderScene(scene: Scene) {
       if (water.bottom[x]! > maxWaterY) maxWaterY = water.bottom[x]!;
     }
   }
+  // Ripples run at about a third of real time so the moonlit water stays calm.
+  const rippleTime = time * LAKE_RIPPLE_SPEED;
   for (let y = minWaterY; y < maxWaterY; y += 1) {
     const depth = (y - minWaterY) / Math.max(1, maxWaterY - minWaterY);
-    const rowPulse = 0.5 + 0.5 * Math.sin(time * 2.2 + y * 2.1);
-    const rowShift = Math.sin(time * 1.35 + y * 1.65) * 1.8;
+    const rowPulse = 0.5 + 0.5 * Math.sin(rippleTime * 2.2 + y * 2.1);
+    const rowShift = Math.sin(rippleTime * 1.35 + y * 1.65) * 1.8;
     const halfWidth = (2.5 + (1 - depth * 0.5) * (lakeMaxSpan * 0.55)) * (0.55 + 0.45 * rowPulse);
     if (rowPulse < 0.22) continue;
     for (let x = shimmerMinX; x <= shimmerMaxX; x += 1) {
@@ -1498,7 +1502,7 @@ export function renderScene(scene: Scene) {
       const adx = Math.abs(x - (moonX + rowShift));
       if (adx > halfWidth) continue;
       // Gentle horizontal sparkle gaps along the ripple bar
-      const gap = Math.sin(x * 0.55 + y * 3.1 + time * 1.6);
+      const gap = Math.sin(x * 0.55 + y * 3.1 + rippleTime * 1.6);
       if (adx > 2.5 && gap < -0.15) continue;
       const core = 1 - adx / Math.max(1, halfWidth);
       const level = core > 0.65 && rowPulse > 0.62 ? TOP : 5.2 + core * 4.8 * rowPulse;
