@@ -27,7 +27,7 @@ export default function Capabilities() {
           </p>
           <p className="link-row">
             <a href="/docs/backend/">How the backend works</a>
-            <a href="/docs/reference/architecture">Architecture</a>
+            <a href="/docs/reference/architecture/">Architecture</a>
           </p>
         </div>
         <Frame caption="maglane · capabilities" captionEnd="AGPL-3.0">

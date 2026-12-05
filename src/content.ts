@@ -1,9 +1,9 @@
 export const LINKS = {
   github: 'https://github.com/maglane-io/maglane',
   docs: '/docs/',
-  firstProxy: '/docs/learn/first-proxy',
-  installation: '/docs/getting-started/installation',
-  deployment: '/docs/operations/deployment',
+  firstProxy: '/docs/learn/first-proxy/',
+  installation: '/docs/getting-started/installation/',
+  deployment: '/docs/operations/deployment/',
   discord: 'https://discord.gg/7FWAGXzhkC',
   license: 'https://github.com/maglane-io/maglane/blob/master/LICENSE',
   issues: 'https://github.com/maglane-io/maglane/issues',
@@ -31,7 +31,7 @@ export function detectOperatingSystem(): OperatingSystem {
   return 'linux';
 }
 
-/* Keep in sync with the FAQPage JSON-LD in index.html. */
+/* Also used to build the FAQPage JSON-LD via src/seo.ts at build time. */
 export const FAQS: { question: string; answer: string }[] = [
   {
     question: 'What is Maglane?',

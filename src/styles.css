@@ -1204,6 +1204,10 @@ footer.foot {
   margin-top: 32px;
 }
 
+.shot[hidden] {
+  display: none;
+}
+
 .shot img {
   width: 100%;
   height: auto;
@@ -1430,7 +1434,7 @@ footer.foot {
   gap: 48px;
 }
 
-.foot-col h2 {
+.foot-col-title {
   margin: 0 0 12px;
   color: var(--text-3);
   font: 400 12px/16px var(--font-mono);

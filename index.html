@@ -3,38 +3,38 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Maglane: self-hosted proxy manager</title>
+    <title>Maglane - Open-Source Self-Hosted Proxy Manager &amp; Rotator</title>
     <meta
       name="description"
-      content="Maglane is a self-hosted, multi-user proxy manager. It collects proxies, keeps checking which ones work, and serves the healthy ones through rotating endpoints."
+      content="Open-source, self-hosted proxy manager for Docker. Collect HTTP, HTTPS, SOCKS4, and SOCKS5 proxies, run continuous health checks, and serve rotating endpoints."
     />
-    <meta
-      name="keywords"
-      content="proxy manager, self-hosted proxy, proxy scraper, proxy checker, rotating proxies, proxy pool, proxy reputation, SOCKS5, HTTP proxy, proxy dashboard"
-    />
-    <meta name="robots" content="index, follow" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
     <meta name="theme-color" content="#205241" />
 
-    <meta property="og:title" content="Maglane - Self-hosted proxy manager" />
+    <meta property="og:site_name" content="Maglane" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:title" content="Maglane - Open-Source Self-Hosted Proxy Manager &amp; Rotator" />
     <meta
       property="og:description"
-      content="Self-hosted proxy manager with auto-scraping, health checks, reputation scoring, and rotating endpoints."
+      content="Self-hosted, multi-user proxy manager for Docker with auto-scraping, HTTP/SOCKS5 health checks, reputation scoring, and rotating endpoints."
     />
     <meta property="og:url" content="https://maglane.io/" />
     <meta property="og:type" content="website" />
     <meta property="og:image" content="https://maglane.io/maglane-og.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
       content="Maglane: collect, check and rotate proxies on your own servers"
     />
 
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Maglane - Self-hosted proxy manager" />
+    <meta name="twitter:title" content="Maglane - Open-Source Self-Hosted Proxy Manager &amp; Rotator" />
     <meta
       name="twitter:description"
-      content="Self-hosted proxy manager with auto-scraping, health checks, reputation scoring, and rotating endpoints."
+      content="Self-hosted, multi-user proxy manager for Docker with auto-scraping, HTTP/SOCKS5 health checks, reputation scoring, and rotating endpoints."
     />
-    <meta name="twitter:url" content="https://maglane.io/" />
     <meta name="twitter:image" content="https://maglane.io/maglane-og.jpg" />
     <meta
       name="twitter:image:alt"
@@ -45,105 +45,16 @@
 
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
+    <!-- MAGLANE_JSONLD -->
   </head>
   <body>
     <div id="root"></div>
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "SoftwareApplication",
-        "name": "Maglane",
-        "description": "Self-hosted, multi-user proxy manager that collects proxies, checks which ones work, and serves them through rotating endpoints.",
-        "applicationCategory": "DeveloperApplication",
-        "operatingSystem": "Docker, Linux, Windows, macOS",
-        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-        "license": "https://github.com/maglane-io/maglane/blob/master/LICENSE",
-        "url": "https://maglane.io/",
-        "downloadUrl": "https://github.com/maglane-io/maglane",
-        "softwareHelp": "https://maglane.io/docs/"
-      }
-    </script>
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "FAQPage",
-        "mainEntity": [
-          {
-            "@type": "Question",
-            "name": "What is Maglane?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Maglane is a self-hosted, multi-user proxy manager. It collects proxies from web sources and imports, checks which ones work, tracks their health and reputation, and serves the healthy ones through rotating proxy endpoints."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "How do I install Maglane?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Run the one-command installer for macOS, Linux, or Windows PowerShell. It creates a maglane/ directory, generates credentials, and starts the stack with Docker Compose. You can also clone the repository and run Docker Compose yourself."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Does installing Maglane give me a working proxy pool?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "No. Maglane manages the proxies you import or discover from sources you configure. It does not ship a proxy pool."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Which protocols are supported?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "HTTP, HTTPS, SOCKS4, and SOCKS5 proxies. Rotating endpoints support TCP, QUIC, and HTTP/3 transports where applicable. IPv4, IPv6, and provider hostnames can be imported, checked, and rotated."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Can my team share one Maglane instance?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Yes. Accounts join workspaces with owner, admin, operator, or viewer roles. Workspaces own the proxies, rotating endpoints, and alert rules."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Why does PROXY_ENCRYPTION_KEY matter?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "It encrypts proxy credentials stored in PostgreSQL. Keep it unchanged and backed up. If it changes or is lost, previously stored credentials cannot be decrypted."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Is Maglane open source?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Yes. Maglane is licensed under the GNU Affero General Public License v3.0."
-            }
-          }
-        ]
-      }
-    </script>
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "Organization",
-        "name": "Maglane",
-        "url": "https://maglane.io/",
-        "logo": "https://maglane.io/icon-512.png",
-        "sameAs": [
-          "https://github.com/maglane-io/maglane",
-          "https://discord.gg/7FWAGXzhkC"
-        ]
-      }
-    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
