@@ -1258,7 +1258,7 @@ export function createScene(width: number, height: number, seed = 7): Scene {
     water: { startX: waterStartX, endX: waterEndX, top: waterTop, bottom: waterBottom },
     moonX,
     moonY,
-    birdTarget: clamp(Math.round(width / 52), 2, Math.min(9, slots.length)),
+    birdTarget: clamp(Math.round(width / 52), 2, Math.min(7, slots.length)),
     flyBand: [Math.max(8, cloudTop + 6), Math.max(12, horizon - 28)],
     horizon,
     time: 0,
@@ -1266,9 +1266,9 @@ export function createScene(width: number, height: number, seed = 7): Scene {
     highCloudShift: random() * width,
     mistShift: random() * width,
     nextPulse: 0,
-    nextPass: 3 + random() * 4,
+    nextPass: 5 + random() * 6,
     nextArrival: 2,
-    nextDistantFlock: 2.5 + random() * 4,
+    nextDistantFlock: 8 + random() * 10,
     random,
   };
 
@@ -1313,7 +1313,7 @@ function perchedBird(scene: Scene, slot: Slot): Bird {
   return {
     state: 'perched',
     pose: 'idle',
-    poseTimer: 1 + scene.random() * 4,
+    poseTimer: 3 + scene.random() * 8,
     x: slot.x,
     y: slot.y,
     vx: 0,
@@ -1321,8 +1321,8 @@ function perchedBird(scene: Scene, slot: Slot): Bird {
     facing: scene.random() < 0.5 ? 1 : -1,
     phase: scene.random() * 10,
     slot,
-    turn: 2 + scene.random() * 7,
-    restless: 8 + scene.random() * 16,
+    turn: 3 + scene.random() * 9,
+    restless: 25 + scene.random() * 30,
     baseY: slot.y,
     hopFromX: slot.x,
     hopFromY: slot.y,
@@ -1344,6 +1344,14 @@ function wireDepthAt(scene: Scene, wire: number, pos: number) {
   return depths[clamp(Math.floor(pos), 0, depths.length - 1)]!;
 }
 
+/**
+ * Seconds until the next bird flies in, given how many perched birds are missing.
+ * One gap waits 8–20 s, and the wait shrinks as more perches empty, down to about a second.
+ */
+function arrivalDelay(scene: Scene, missing: number) {
+  return Math.max(1.2, (8 + scene.random() * 12) / Math.pow(Math.max(1, missing), 1.3));
+}
+
 function spawnArrival(scene: Scene) {
   const slot = freeSlot(scene);
   if (!slot) return;
@@ -1363,7 +1371,7 @@ function spawnArrival(scene: Scene) {
     phase: scene.random() * 10,
     slot,
     turn: 0,
-    restless: 10 + scene.random() * 16,
+    restless: 28 + scene.random() * 30,
     baseY: y,
     hopFromX: x,
     hopFromY: y,
@@ -1504,7 +1512,7 @@ export function stepScene(scene: Scene, dt: number) {
   scene.nextDistantFlock -= dt;
   if (scene.nextDistantFlock <= 0) {
     spawnDistantFlock(scene);
-    scene.nextDistantFlock = 12 + random() * 12;
+    scene.nextDistantFlock = 30 + random() * 25;
   }
   scene.distantBirds = scene.distantBirds.filter((bird) => {
     bird.x += bird.vx * dt;
@@ -1516,16 +1524,20 @@ export function stepScene(scene: Scene, dt: number) {
   scene.nextPass -= dt;
   if (scene.nextPass <= 0) {
     spawnPass(scene);
-    scene.nextPass = 7 + random() * 9;
+    scene.nextPass = 12 + random() * 14;
   }
 
-  const settled = scene.birds.filter(
+  let settled = scene.birds.filter(
     (bird) => bird.state === 'perched' || bird.state === 'arriving' || bird.state === 'hopping'
   ).length;
-  scene.nextArrival -= dt;
-  if (scene.nextArrival <= 0 && settled < scene.birdTarget) {
-    spawnArrival(scene);
-    scene.nextArrival = 1.5 + random() * 3;
+  // The timer only runs while a perch is empty, so a departure is never replaced instantly.
+  if (settled < scene.birdTarget) {
+    scene.nextArrival -= dt;
+    if (scene.nextArrival <= 0) {
+      spawnArrival(scene);
+      settled += 1;
+      scene.nextArrival = arrivalDelay(scene, scene.birdTarget - settled);
+    }
   }
 
   scene.birds = scene.birds.filter((bird) => {
@@ -1534,13 +1546,13 @@ export function stepScene(scene: Scene, dt: number) {
         bird.turn -= dt;
         if (bird.turn <= 0) {
           bird.facing = bird.facing === 1 ? -1 : 1;
-          bird.turn = 2.5 + random() * 7.5;
+          bird.turn = 4 + random() * 10;
         }
         bird.poseTimer -= dt;
         if (bird.poseTimer <= 0) {
           if (bird.pose !== 'idle') {
             bird.pose = 'idle';
-            bird.poseTimer = 1.4 + random() * 4.2;
+            bird.poseTimer = 5 + random() * 9;
           } else {
             const roll = random();
             if (roll < 0.45) {
@@ -1558,7 +1570,7 @@ export function stepScene(scene: Scene, dt: number) {
         bird.restless -= dt;
         if (bird.restless <= 0) {
           const nextSlot = bird.slot ? freeSlot(scene, bird.slot) : null;
-          if (nextSlot && random() < 0.62) {
+          if (nextSlot && random() < 0.4) {
             // Short flutter-hop to a nearby wire perch.
             if (bird.slot) bird.slot.taken = false;
             nextSlot.taken = true;
@@ -1578,23 +1590,26 @@ export function stepScene(scene: Scene, dt: number) {
             bird.vx = dir * (22 + random() * 16);
             bird.vy = -(14 + random() * 14);
             bird.facing = dir > 0 ? 1 : -1;
-            scene.nextArrival = Math.min(scene.nextArrival, 2.2 + random() * 2);
+            settled -= 1;
+            const delay = arrivalDelay(scene, scene.birdTarget - settled);
+            // The first gap starts a fresh wait; further gaps can only shorten it.
+            scene.nextArrival = settled === scene.birdTarget - 1 ? delay : Math.min(scene.nextArrival, delay);
           } else {
-            bird.restless = 7 + random() * 14;
+            bird.restless = 22 + random() * 26;
           }
         }
         return true;
 
       case 'hopping': {
         const slot = bird.slot!;
-        bird.hopProgress += dt * 1.9;
+        bird.hopProgress += dt * 1.5;
         if (bird.hopProgress >= 1) {
           bird.state = 'perched';
           bird.x = slot.x;
           bird.y = slot.y;
           bird.pose = 'tail'; // Balance tail-flick on landing!
           bird.poseTimer = 0.32;
-          bird.restless = 8 + random() * 15;
+          bird.restless = 25 + random() * 30;
           return true;
         }
         const t = smooth(bird.hopProgress);
@@ -1616,8 +1631,8 @@ export function stepScene(scene: Scene, dt: number) {
           bird.y = slot.y;
           bird.pose = 'tail';
           bird.poseTimer = 0.35;
-          bird.turn = 2 + random() * 6;
-          bird.restless = 10 + random() * 16;
+          bird.turn = 3 + random() * 9;
+          bird.restless = 28 + random() * 30;
           return true;
         }
         bird.x += (dx / distance) * speed * dt;
