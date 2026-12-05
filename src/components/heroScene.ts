@@ -1,8 +1,8 @@
 /*
  * Hero backdrop: a dithered pixel-art dusk over a moonlit valley, in the
  * maglane-frontend green scale. Telegraph wires carry packets of light between
- * receding poles, birds perch, bob, hop and scatter on click, swaying grass
- * catches the breeze, and hillside cottages glow quietly across the horizon.
+ * receding poles, birds perch, bob, hop and scatter on click, lake reeds nod
+ * in the breeze, and hillside cottages glow quietly across the horizon.
  *
  * Shading is worked out in "levels" on the RAMP below (0 = darkest, 12 =
  * cream). The scene renders into a buffer of indices into PALETTE, which adds
@@ -393,6 +393,8 @@ interface GrassBlade {
   h: number;
   phase: number;
   level: number;
+  /** Lake-edge reed; only these sway, so the meadow strip stays still. */
+  reed: boolean;
 }
 
 interface CottageWindow {
@@ -1017,6 +1019,7 @@ export function createScene(width: number, height: number, seed = 7): Scene {
         h,
         phase: random() * Math.PI * 2,
         level: 1.25 + (random() < 0.25 ? 0.35 : 0),
+        reed: nearWater,
       });
     }
   }
@@ -1867,13 +1870,17 @@ export function renderScene(scene: Scene) {
     }
   }
 
-  /* 8. Wind-swaying foreground grass blades & reeds. */
+  /* 8. Foreground grass blades & reeds. The meadow grass is still; only the taller lake reeds
+     nod, slowly and at the tip, so the bottom edge doesn't pull the eye. */
   for (const blade of scene.grass) {
-    const gust = Math.sin(time * 1.9 - blade.x * 0.065 + blade.phase);
-    const lean = gust > 0.42 ? 1 : gust < -0.58 ? -1 : 0;
+    let lean = 0;
+    if (blade.reed && blade.h >= 3) {
+      const gust = Math.sin(time * 0.8 - blade.x * 0.05 + blade.phase * 0.5);
+      lean = gust > 0.7 ? 1 : 0;
+    }
     const col = shade(blade.level);
     for (let dy = 1; dy <= blade.h; dy += 1) {
-      const bx = blade.x + (dy >= 2 ? lean : 0);
+      const bx = blade.x + (dy === blade.h ? lean : 0);
       const by = blade.y - dy;
       if (bx < 0 || bx >= width || by < 0 || by >= height) continue;
       idx[by * width + bx] = col;
