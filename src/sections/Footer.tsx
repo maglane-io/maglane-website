@@ -33,8 +33,10 @@ export default function Footer() {
           </div>
           <div className="foot-cols">
             {COLUMNS.map((column) => (
-              <div className="foot-col" key={column.title}>
-                <h2>{column.title}</h2>
+              <nav className="foot-col" key={column.title} aria-labelledby={`foot-col-${column.title}`}>
+                <p id={`foot-col-${column.title}`} className="foot-col-title">
+                  {column.title}
+                </p>
                 <ul>
                   {column.links.map((link) => {
                     const external = link.href.startsWith('http');
@@ -51,7 +53,7 @@ export default function Footer() {
                     );
                   })}
                 </ul>
-              </div>
+              </nav>
             ))}
           </div>
         </div>

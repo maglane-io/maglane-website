@@ -9,7 +9,7 @@ export default function FAQ() {
             FAQ
           </h2>
           <p className="lead">
-            More in the <a href="/docs/faq">documentation FAQ</a> or on <a href={LINKS.discord}>Discord</a>.
+            More in the <a href="/docs/faq/">documentation FAQ</a> or on <a href={LINKS.discord}>Discord</a>.
           </p>
         </div>
         <div className="faq">

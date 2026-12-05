@@ -1,8 +1,27 @@
+import { execFileSync } from 'child_process';
+import fs from 'fs';
 import path from 'path';
 import react from '@vitejs/plugin-react';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { createServer, defineConfig, type Plugin } from 'vite';
+
+// outfit-brand.woff2 is < 4 KB and gets base64-inlined directly into CSS by Vite.
+const PRELOAD_FONT_BASES = ['geist-latin-subset', 'geist-mono-latin-subset'];
+
+function getContentLastModifiedDate(rootDir: string): string {
+  try {
+    const gitDate = execFileSync('git', ['log', '-1', '--format=%cs', '--', 'index.html', 'src'], {
+      cwd: rootDir,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(gitDate)) return gitDate;
+  } catch {
+    // Fall back to current date when building outside a git checkout.
+  }
+  return new Date().toISOString().slice(0, 10);
+}
 
 function escapeRegExp(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -12,11 +31,11 @@ function escapeRegExp(value: string) {
  * Production build optimizer:
  * 1. Swaps the client entry from React dev bootstrap (`/src/main.tsx`) to the
  *    lightweight island entry (`/src/client.ts`).
- * 2. Pre-renders `<App />` into `<div id="root">` at build time so HTML arrives
- *    complete on the very first round-trip.
- * 3. Inlines the pruned CSS directly into `<head>` to eliminate render-blocking
- *    stylesheet round-trips.
- * 4. Preloads critical above-the-fold fonts and the entry module right in `<head>`.
+ * 2. Pre-renders `<App />` into `<div id="root">` and injects unified `@graph`
+ *    JSON-LD generated from `src/seo.ts` so structured data stays in sync.
+ * 3. Preloads critical above-the-fold fonts and inlines the CSS directly into
+ *    `<head>` to eliminate render-blocking stylesheet round-trips.
+ * 4. Stamps `dist/sitemap.xml` `<lastmod>` with the build date.
  */
 function staticSiteOptimizePlugin(): Plugin {
   return {
@@ -36,6 +55,7 @@ function staticSiteOptimizePlugin(): Plugin {
 
 function staticSitePostPlugin(): Plugin {
   let rootDir = process.cwd();
+  let outDir = 'dist';
   let isBuild = false;
 
   return {
@@ -43,6 +63,7 @@ function staticSitePostPlugin(): Plugin {
     apply: 'build',
     configResolved(config) {
       rootDir = config.root;
+      outDir = config.build.outDir;
       isBuild = config.command === 'build';
     },
     transformIndexHtml: {
@@ -50,7 +71,7 @@ function staticSitePostPlugin(): Plugin {
       async handler(html, ctx) {
         if (!isBuild || !ctx.bundle) return html;
 
-        // 1. Pre-render <App /> to static HTML using Vite's SSR module loader.
+        // 1. Pre-render <App /> and generate JSON-LD using Vite's SSR module loader.
         const ssrServer = await createServer({
           root: rootDir,
           configFile: false,
@@ -66,45 +87,68 @@ function staticSitePostPlugin(): Plugin {
         });
 
         let appHtml = '';
+        let structuredDataJson = '';
         try {
-          const mod = (await ssrServer.ssrLoadModule('/src/App.tsx')) as {
+          const appMod = (await ssrServer.ssrLoadModule('/src/App.tsx')) as {
             default: React.ComponentType;
           };
-          appHtml = renderToString(createElement(mod.default));
+          const seoMod = (await ssrServer.ssrLoadModule('/src/seo.ts')) as {
+            serializeStructuredData: () => string;
+          };
+          appHtml = renderToString(createElement(appMod.default));
+          structuredDataJson = seoMod.serializeStructuredData();
         } finally {
           await ssrServer.close();
         }
 
         let output = html.replace('<div id="root"></div>', `<div id="root">${appHtml}</div>`);
-
-        // Compact JSON-LD blocks to save bytes in the initial HTML payload.
         output = output.replace(
-          /<script type="application\/ld\+json">([\s\S]*?)<\/script>/g,
-          (_match, json: string) => `<script type="application/ld+json">${JSON.stringify(JSON.parse(json))}</script>`
+          '<!-- MAGLANE_JSONLD -->',
+          `<script type="application/ld+json">${structuredDataJson}</script>`
         );
 
-        // 2. Inline CSS directly into <head> to eliminate render-blocking stylesheet requests.
-        const headTags: string[] = [];
+        // 2. Preload critical above-the-fold fonts and inline CSS into <head>.
+        const preloadTags: string[] = [];
+        const styleTags: string[] = [];
 
         for (const [fileName, item] of Object.entries(ctx.bundle)) {
-          if (item.type === 'asset' && fileName.endsWith('.css') && typeof item.source === 'string') {
+          if (item.type !== 'asset') continue;
+
+          if (
+            fileName.endsWith('.woff2') &&
+            PRELOAD_FONT_BASES.some((base) => path.basename(fileName).startsWith(`${base}-`) || path.basename(fileName) === `${base}.woff2`)
+          ) {
+            preloadTags.push(`<link rel="preload" href="/${fileName}" as="font" type="font/woff2" crossorigin />`);
+          }
+
+          if (fileName.endsWith('.css') && typeof item.source === 'string') {
             const hrefPattern = new RegExp(
               `<link\\s+rel="stylesheet"[^>]*href="/${escapeRegExp(fileName)}"[^>]*>\\s*`
             );
             if (hrefPattern.test(output)) {
               output = output.replace(hrefPattern, '');
-              headTags.push(`<style>${item.source.trim()}</style>`);
+              styleTags.push(`<style>${item.source.trim()}</style>`);
               delete ctx.bundle[fileName];
             }
           }
         }
 
+        const headTags = [...preloadTags, ...styleTags];
         if (headTags.length > 0) {
-          output = output.replace('</head>', `    ${headTags.join('\n    ')}\n  </head>`);
+          output = output.replace(/\n\s*<\/head>/, `\n    ${headTags.join('\n    ')}\n  </head>`);
         }
 
         return output;
       },
+    },
+    closeBundle() {
+      if (!isBuild) return;
+      const sitemapPath = path.resolve(rootDir, outDir, 'sitemap.xml');
+      if (!fs.existsSync(sitemapPath)) return;
+      const lastmod = getContentLastModifiedDate(rootDir);
+      const xml = fs.readFileSync(sitemapPath, 'utf8');
+      const updated = xml.replace(/<lastmod>[^<]*<\/lastmod>/, `<lastmod>${lastmod}</lastmod>`);
+      fs.writeFileSync(sitemapPath, updated, 'utf8');
     },
   };
 }
