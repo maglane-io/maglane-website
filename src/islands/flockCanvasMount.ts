@@ -1,7 +1,8 @@
 /*
- * "How it works" illustration: proxies drift in from sources on the left, pass the
- * checker, and the live ones converge on a single rotating endpoint.
- * Click or tap to scrape a burst of new proxies.
+ * "How it works" illustration: imported provider routes and sources drift in from
+ * the left, pass the checker, converge on a single rotating listener (:20000), and
+ * fan out to two crawlers sharing that endpoint.
+ * Click or tap to add a burst of new routes.
  */
 
 import { onIdle, type IdleDeadlineLike } from './idle';
@@ -32,6 +33,7 @@ interface Particle {
   x: number;
   y: number;
   y0: number;
+  targetY: number;
   vx: number;
   vy: number;
   glyph: string;
@@ -45,6 +47,8 @@ interface Scene {
   particles: Particle[];
   gateFlashes: Map<number, number>;
   endpointPulse: number;
+  crawlerPulses: [number, number];
+  nextCrawler: 0 | 1;
   spawnDebt: number;
   checked: number;
   alive: number;
@@ -60,13 +64,25 @@ function contentEdge(width: number) {
 function layout(scene: Scene) {
   const { width, height } = scene;
   const compact = width < 640;
+  const edge = contentEdge(width);
+  const centerY = Math.round((44 + height - 40) / 2 / ROW) * ROW;
+  const laneOffset = compact ? 42 : 52;
+  const crawlerBoxWidth = compact ? 64 : 82;
+  const crawlerX = Math.max(
+    Math.round(width * 0.84),
+    Math.min(width - edge - crawlerBoxWidth / 2, Math.round(width * 0.88))
+  );
   return {
     top: 44,
     bottom: height - 40,
-    gateX: Math.round(width * (compact ? 0.42 : 0.47)),
-    endpointX: Math.round(width * (compact ? 0.76 : 0.8)),
-    centerY: Math.round((44 + height - 40) / 2 / ROW) * ROW,
-    edge: contentEdge(width),
+    gateX: Math.round(width * (compact ? 0.34 : 0.39)),
+    endpointX: Math.round(width * (compact ? 0.62 : 0.66)),
+    crawlerX,
+    crawlerBoxWidth,
+    crawlerYs: [centerY + ROW / 2 - laneOffset, centerY + ROW / 2 + laneOffset] as const,
+    centerY,
+    edge,
+    compact,
   };
 }
 
@@ -82,6 +98,7 @@ function spawn(scene: Scene, x: number, y: number) {
     x,
     y,
     y0: y,
+    targetY: y,
     vx: 48 + Math.random() * 60,
     vy: 0,
     glyph: SOURCE_GLYPHS[Math.floor(Math.random() * SOURCE_GLYPHS.length)]!,
@@ -104,7 +121,7 @@ function burst(scene: Scene, x: number, y: number) {
 }
 
 function step(scene: Scene, dt: number) {
-  const { gateX, endpointX, centerY } = layout(scene);
+  const { gateX, endpointX, crawlerX, crawlerBoxWidth, crawlerYs, centerY } = layout(scene);
   const { width } = scene;
   const rate = Math.max(9, width / 70);
 
@@ -120,9 +137,13 @@ function step(scene: Scene, dt: number) {
     else scene.gateFlashes.set(row, next);
   }
   scene.endpointPulse = Math.max(0, scene.endpointPulse - dt);
+  scene.crawlerPulses[0] = Math.max(0, scene.crawlerPulses[0] - dt);
+  scene.crawlerPulses[1] = Math.max(0, scene.crawlerPulses[1] - dt);
 
   const survivors: Particle[] = [];
   const emitted: Particle[] = [];
+  const outStart = endpointX + 34;
+  const outEnd = crawlerX - crawlerBoxWidth / 2;
 
   for (const particle of scene.particles) {
     particle.x += particle.vx * dt;
@@ -145,23 +166,37 @@ function step(scene: Scene, dt: number) {
     }
 
     if (particle.phase === 'alive') {
-      const progress = Math.min(1, (particle.x - gateX) / (endpointX - gateX));
+      const progress = Math.min(1, (particle.x - gateX) / Math.max(1, endpointX - gateX));
       const eased = progress * progress * (3 - 2 * progress);
       particle.y = particle.y0 + (centerY + ROW / 2 - particle.y0) * eased;
       if (particle.x >= endpointX - 30) {
         scene.endpointPulse = 0.18;
-        if (Math.random() < 0.5) {
+        if (Math.random() < 0.55) {
+          const lane = scene.nextCrawler;
+          scene.nextCrawler = lane === 0 ? 1 : 0;
           emitted.push({
-            x: endpointX + 34,
+            x: outStart,
             y: centerY + ROW / 2,
             y0: centerY + ROW / 2,
-            vx: 150,
+            targetY: crawlerYs[lane],
+            vx: 145,
             vy: 0,
             glyph: '─',
             phase: 'out',
             alpha: 1,
           });
         }
+        continue;
+      }
+    }
+
+    if (particle.phase === 'out') {
+      const progress = Math.min(1, (particle.x - outStart) / Math.max(1, outEnd - outStart));
+      const eased = progress * progress * (3 - 2 * progress);
+      particle.y = particle.y0 + (particle.targetY - particle.y0) * eased;
+      if (particle.x >= outEnd) {
+        const lane = particle.targetY < centerY + ROW / 2 ? 0 : 1;
+        scene.crawlerPulses[lane] = 0.16;
         continue;
       }
     }
@@ -182,7 +217,8 @@ function step(scene: Scene, dt: number) {
 
 function draw(context: CanvasRenderingContext2D, scene: Scene) {
   const { width, height } = scene;
-  const { top, bottom, gateX, endpointX, centerY, edge } = layout(scene);
+  const { top, bottom, gateX, endpointX, crawlerX, crawlerBoxWidth, crawlerYs, centerY, edge, compact } =
+    layout(scene);
 
   context.clearRect(0, 0, width, height);
   context.textBaseline = 'middle';
@@ -191,10 +227,11 @@ function draw(context: CanvasRenderingContext2D, scene: Scene) {
   context.font = LABEL_FONT;
   context.fillStyle = COLOR.label;
   context.textAlign = 'left';
-  context.fillText('sources', edge, 18);
+  context.fillText(compact ? 'pool' : 'imports & sources', edge, 18);
   context.textAlign = 'center';
   context.fillText('checker', gateX, 18);
-  context.fillText('rotating endpoint', endpointX, 18);
+  context.fillText(compact ? 'listener' : 'rotating listener', endpointX, 18);
+  context.fillText('crawlers', crawlerX, 18);
 
   // Checker gate
   context.font = FONT;
@@ -235,6 +272,23 @@ function draw(context: CanvasRenderingContext2D, scene: Scene) {
   context.fillStyle = scene.endpointPulse > 0 ? COLOR.box : COLOR.cream;
   context.fillText(label, endpointX, centerY + ROW / 2 + 1);
 
+  // Two crawler boxes sharing the listener
+  const crawlerLabels = compact ? ['job-a', 'job-b'] : ['crawler-a', 'crawler-b'];
+  crawlerYs.forEach((cy, index) => {
+    const hot = scene.crawlerPulses[index]! > 0;
+    const cx = crawlerX - crawlerBoxWidth / 2;
+    const topY = cy - boxHeight / 2;
+    context.beginPath();
+    context.roundRect(cx + 0.5, topY + 0.5, crawlerBoxWidth - 1, boxHeight - 1, 7);
+    context.fillStyle = hot ? COLOR.cream : COLOR.box;
+    context.fill();
+    context.strokeStyle = hot ? COLOR.cream : COLOR.gate;
+    context.lineWidth = 1;
+    context.stroke();
+    context.fillStyle = hot ? COLOR.box : COLOR.cream;
+    context.fillText(crawlerLabels[index]!, crawlerX, cy + 1);
+  });
+
   // Counter
   context.font = LABEL_FONT;
   context.textAlign = 'left';
@@ -255,6 +309,8 @@ export function mountFlockCanvas(container: HTMLElement): () => void {
     particles: [],
     gateFlashes: new Map(),
     endpointPulse: 0,
+    crawlerPulses: [0, 0],
+    nextCrawler: 0,
     spawnDebt: 0,
     checked: 0,
     alive: 0,
