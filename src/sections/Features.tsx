@@ -26,8 +26,8 @@ export default function Features() {
           <RotateIllustration />
           <h2 className="h3">One endpoint, healthy upstreams</h2>
           <p className="p">
-            Rotating proxies pick a healthy upstream for each request, filtered by reputation and uptime, over TCP,
-            QUIC, or HTTP/3.
+            Rotating proxies pick a healthy upstream for each fresh request or connection, filtered by reputation and
+            uptime, over TCP, QUIC, or HTTP/3.
           </p>
         </article>
       </div>
