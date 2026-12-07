@@ -6,6 +6,7 @@ const COLUMNS = [
     title: 'product',
     links: [
       { label: 'Documentation', href: LINKS.docs },
+      { label: 'Blog', href: LINKS.blog },
       { label: 'First proxy', href: LINKS.firstProxy },
       { label: 'Installation', href: LINKS.installation },
       { label: 'Deployment', href: LINKS.deployment },
@@ -17,18 +18,19 @@ const COLUMNS = [
       { label: 'GitHub', href: LINKS.github },
       { label: 'Discord', href: LINKS.discord },
       { label: 'Issues', href: LINKS.issues },
+      { label: 'RSS feed', href: LINKS.rss },
       { label: 'License', href: LINKS.license },
     ],
   },
 ];
 
-export default function Footer() {
+export default function Footer({ homeHref = '#top' }: { homeHref?: string }) {
   return (
     <footer className="foot">
       <div className="wrap">
         <div className="foot-grid">
           <div>
-            <Logo href="#top" />
+            <Logo href={homeHref} />
             <p>Self-hosted proxy management for you and your team.</p>
           </div>
           <div className="foot-cols">

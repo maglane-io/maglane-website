@@ -1,38 +1,63 @@
 import { FAQS, LINKS } from './content';
 import { SCREENS } from './sections/screensData';
 
-const SITE_URL = 'https://maglane.io/';
+export const SITE_URL = 'https://maglane.io/';
+export const OG_IMAGE_URL = `${SITE_URL}maglane-og.jpg`;
+export const OG_IMAGE_WIDTH = 1200;
+export const OG_IMAGE_HEIGHT = 630;
+
+export interface BlogPostMeta {
+  slug: string;
+  title: string;
+  description: string;
+  date: string;
+  updated: string;
+  author: string;
+  authorUrl: string;
+  tags: string[];
+  readingMinutes: number;
+  wordCount: number;
+}
+
+function organizationNode() {
+  return {
+    '@type': 'Organization',
+    '@id': `${SITE_URL}#organization`,
+    name: 'Maglane',
+    url: SITE_URL,
+    logo: {
+      '@type': 'ImageObject',
+      url: `${SITE_URL}icon-512.png`,
+      width: 512,
+      height: 512,
+    },
+    sameAs: ['https://github.com/maglane-io', LINKS.github, LINKS.discord],
+  };
+}
+
+function websiteNode() {
+  return {
+    '@type': 'WebSite',
+    '@id': `${SITE_URL}#website`,
+    name: 'Maglane',
+    alternateName: 'maglane.io',
+    url: SITE_URL,
+    inLanguage: 'en',
+    publisher: { '@id': `${SITE_URL}#organization` },
+  };
+}
 
 export function buildStructuredData() {
   return {
     '@context': 'https://schema.org',
     '@graph': [
-      {
-        '@type': 'Organization',
-        '@id': `${SITE_URL}#organization`,
-        name: 'Maglane',
-        url: SITE_URL,
-        logo: {
-          '@type': 'ImageObject',
-          url: `${SITE_URL}icon-512.png`,
-          width: 512,
-          height: 512,
-        },
-        sameAs: ['https://github.com/maglane-io', LINKS.github, LINKS.discord],
-      },
-      {
-        '@type': 'WebSite',
-        '@id': `${SITE_URL}#website`,
-        name: 'Maglane',
-        alternateName: 'maglane.io',
-        url: SITE_URL,
-        inLanguage: 'en',
-        publisher: { '@id': `${SITE_URL}#organization` },
-      },
+      organizationNode(),
+      websiteNode(),
       {
         '@type': 'SoftwareApplication',
         '@id': `${SITE_URL}#software`,
         name: 'Maglane',
+        alternateName: 'Magpie',
         description:
           'Open-source, self-hosted, multi-user proxy manager that collects proxies, checks which ones work, tracks health and reputation, and serves them through rotating endpoints.',
         applicationCategory: 'DeveloperApplication',
@@ -66,7 +91,7 @@ export function buildStructuredData() {
           'Proxy reputation scoring, latency tracking, and uptime monitoring',
           'Multi-user workspaces with owner, admin, operator, and viewer roles',
           'Pool degradation alerts via email, Slack, Discord, and signed webhooks',
-          'REST and GraphQL APIs with encrypted proxy credential storage',
+          'REST and GraphQL APIs with encrypted proxy credential storage in PostgreSQL',
         ],
       },
       {
@@ -87,6 +112,128 @@ export function buildStructuredData() {
   };
 }
 
+export function buildBlogIndexStructuredData(posts: BlogPostMeta[]) {
+  const blogUrl = `${SITE_URL}blog/`;
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      organizationNode(),
+      websiteNode(),
+      {
+        '@type': 'Blog',
+        '@id': `${blogUrl}#blog`,
+        name: 'Maglane Blog',
+        description:
+          'Migration guides and operational notes for running self-hosted rotating proxy pools with Maglane.',
+        url: blogUrl,
+        inLanguage: 'en',
+        isPartOf: { '@id': `${SITE_URL}#website` },
+        publisher: { '@id': `${SITE_URL}#organization` },
+        blogPost: posts.map((post) => ({
+          '@type': 'BlogPosting',
+          headline: post.title,
+          description: post.description,
+          url: `${blogUrl}${post.slug}/`,
+          datePublished: `${post.date}T00:00:00Z`,
+          dateModified: `${post.updated}T00:00:00Z`,
+          author: {
+            '@type': 'Person',
+            name: post.author,
+            url: post.authorUrl,
+          },
+        })),
+      },
+      {
+        '@type': 'BreadcrumbList',
+        '@id': `${blogUrl}#breadcrumb`,
+        itemListElement: [
+          {
+            '@type': 'ListItem',
+            position: 1,
+            name: 'Home',
+            item: SITE_URL,
+          },
+          {
+            '@type': 'ListItem',
+            position: 2,
+            name: 'Blog',
+            item: blogUrl,
+          },
+        ],
+      },
+    ],
+  };
+}
+
+export function buildBlogPostStructuredData(post: BlogPostMeta) {
+  const blogUrl = `${SITE_URL}blog/`;
+  const postUrl = `${blogUrl}${post.slug}/`;
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      organizationNode(),
+      websiteNode(),
+      {
+        '@type': 'BlogPosting',
+        '@id': `${postUrl}#article`,
+        headline: post.title,
+        description: post.description,
+        url: postUrl,
+        mainEntityOfPage: {
+          '@type': 'WebPage',
+          '@id': postUrl,
+        },
+        inLanguage: 'en',
+        datePublished: `${post.date}T00:00:00Z`,
+        dateModified: `${post.updated}T00:00:00Z`,
+        author: {
+          '@type': 'Person',
+          name: post.author,
+          url: post.authorUrl,
+        },
+        publisher: { '@id': `${SITE_URL}#organization` },
+        image: {
+          '@type': 'ImageObject',
+          url: OG_IMAGE_URL,
+          width: OG_IMAGE_WIDTH,
+          height: OG_IMAGE_HEIGHT,
+        },
+        keywords: post.tags,
+        wordCount: post.wordCount,
+        isPartOf: { '@id': `${blogUrl}#blog` },
+      },
+      {
+        '@type': 'BreadcrumbList',
+        '@id': `${postUrl}#breadcrumb`,
+        itemListElement: [
+          {
+            '@type': 'ListItem',
+            position: 1,
+            name: 'Home',
+            item: SITE_URL,
+          },
+          {
+            '@type': 'ListItem',
+            position: 2,
+            name: 'Blog',
+            item: blogUrl,
+          },
+          {
+            '@type': 'ListItem',
+            position: 3,
+            name: post.title,
+            item: postUrl,
+          },
+        ],
+      },
+    ],
+  };
+}
+
+export function serializeJsonLd(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, '\\u003c');
+}
+
 export function serializeStructuredData(): string {
-  return JSON.stringify(buildStructuredData()).replace(/</g, '\\u003c');
+  return serializeJsonLd(buildStructuredData());
 }

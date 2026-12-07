@@ -1,7 +1,11 @@
 # Maglane website
 
-The React and Vite marketing website for
-[maglane.io](https://maglane.io/).
+The React and Vite website and blog for [Maglane](https://maglane.io/), a
+self-hosted proxy manager that collects, checks, and rotates proxies, published
+at [maglane.io](https://maglane.io/).
+
+Installation, the local demo, issues, and discussions are in the main
+repository, [maglane-io/maglane](https://github.com/maglane-io/maglane).
 
 ## Requirements
 
@@ -46,6 +50,11 @@ Pages commit locally without pushing it.
 - [Backend](https://github.com/maglane-io/maglane-backend)
 - [Frontend](https://github.com/maglane-io/maglane-frontend)
 - [Documentation](https://github.com/maglane-io/maglane-docs)
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for local checks and pull request
+guidelines.
 
 ## License
 

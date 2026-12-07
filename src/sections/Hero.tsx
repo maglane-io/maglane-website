@@ -13,6 +13,7 @@ export default function Hero() {
           <a className="nav-hide" href="#how-it-works">
             How it works
           </a>
+          <a href={LINKS.blog}>Blog</a>
           <a href={LINKS.docs}>Docs</a>
           <a className="btn btn-cream btn-sm" href={LINKS.github} target="_blank" rel="noopener noreferrer">
             GitHub

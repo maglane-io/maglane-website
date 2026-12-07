@@ -18,8 +18,7 @@ export default function OpenSource() {
             Your proxies, your servers, your code to read.
           </h2>
           <p className="lead">
-            There is no hosted service and no account to create. You run the whole stack, and every line of it is on
-            GitHub.
+            You run the whole stack on your own infrastructure, and every line of it is on GitHub.
           </p>
           <span className="os-license">Open source · AGPL-3.0</span>
         </div>

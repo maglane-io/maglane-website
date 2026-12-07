@@ -1,10 +1,13 @@
 export const LINKS = {
   github: 'https://github.com/maglane-io/maglane',
+  blog: '/blog/',
+  rss: '/blog/rss.xml',
   docs: '/docs/',
   firstProxy: '/docs/learn/first-proxy/',
   installation: '/docs/getting-started/installation/',
   deployment: '/docs/operations/deployment/',
   discord: 'https://discord.gg/7FWAGXzhkC',
+  discussions: 'https://github.com/maglane-io/maglane/discussions/new?category=setup-help',
   license: 'https://github.com/maglane-io/maglane/blob/master/LICENSE',
   issues: 'https://github.com/maglane-io/maglane/issues',
   author: 'https://github.com/Kuucheen',
@@ -51,7 +54,7 @@ export const FAQS: { question: string; answer: string }[] = [
   {
     question: 'Which protocols are supported?',
     answer:
-      'HTTP, HTTPS, SOCKS4, and SOCKS5 proxies. Rotating endpoints support TCP, QUIC, and HTTP/3 transports where applicable. IPv4, IPv6, and provider hostnames can be imported, checked, and rotated.',
+      'HTTP, HTTPS, SOCKS4, and SOCKS5 proxies. Rotating endpoints accept TCP, QUIC, and HTTP/3 transports where applicable and connect to upstream proxies over TCP. IPv4, IPv6, and provider hostnames can be imported, checked, and rotated.',
   },
   {
     question: 'Can my team share one Maglane instance?',
@@ -61,7 +64,7 @@ export const FAQS: { question: string; answer: string }[] = [
   {
     question: 'Why does PROXY_ENCRYPTION_KEY matter?',
     answer:
-      'It encrypts proxy credentials stored in PostgreSQL. Keep it unchanged and backed up. If it changes or is lost, previously stored credentials cannot be decrypted.',
+      'It encrypts proxy credentials and alert destination secrets stored in PostgreSQL. Keep it unchanged and backed up. If it changes or is lost, previously stored credentials cannot be decrypted.',
   },
   {
     question: 'Is Maglane open source?',
