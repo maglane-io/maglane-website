@@ -592,31 +592,266 @@ footer.foot {
   letter-spacing: 0.045em;
 }
 
-.nav {
+.nav,
+.nav-inline {
   display: flex;
   align-items: center;
+}
+
+.nav-inline {
   gap: 28px;
   font-size: 15px;
 }
 
-.nav a:not(.btn) {
+.nav-link {
   color: var(--cream);
   text-decoration: none;
 }
 
-.nav a:not(.btn):hover {
+.nav-link:hover,
+.nav-link[aria-current='page'] {
   text-decoration: underline;
   text-decoration-color: rgba(249, 243, 240, 0.5);
   text-underline-offset: 4px;
 }
 
+/* Phone menu (components/SiteHeader.tsx): a popover sheet under the header. */
+.nav-toggle,
+.nav-sheet {
+  display: none;
+}
+
 @media (max-width: 639px) {
-  .nav {
-    gap: 20px;
+  :root {
+    --head-h: 64px;
   }
 
-  .nav .nav-hide {
+  .head {
+    height: var(--head-h);
+    transition: background-color 0.15s var(--ease);
+  }
+
+  .head .logo {
+    flex-shrink: 0;
+    gap: 9px;
+    min-height: 44px;
+  }
+
+  .head .logo svg {
+    width: 32px;
+    height: 32px;
+  }
+
+  .head .logo-word {
+    font-size: 20px;
+  }
+
+  .nav-inline {
     display: none;
+  }
+
+  .nav-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    margin-right: -12px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--cream);
+    font: 520 15px/24px var(--font-sans);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .nav-toggle:active {
+    background: rgba(249, 243, 240, 0.08);
+  }
+
+  .nav-toggle-icon {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+  }
+
+  /* Kept apart from the :popover-open rules below: a browser that does not know
+   * that selector drops every rule it appears in. */
+  .nav-toggle-close {
+    display: none;
+  }
+
+  .nav-toggle:has(+ .nav-sheet:popover-open) .nav-toggle-open {
+    display: none;
+  }
+
+  .nav-toggle:has(+ .nav-sheet:popover-open) .nav-toggle-close {
+    display: inline;
+  }
+
+  /* While the menu is open the header joins the sheet's surface, the page stops
+   * scrolling, and everything outside the header is hidden so neither Tab nor a
+   * screen reader can wander behind the panel (blog pages ship no JS to trap it). */
+  .head:has(.nav-sheet:popover-open) {
+    background: var(--p-900);
+  }
+
+  html:has(.nav-sheet:popover-open) {
+    overflow: hidden;
+  }
+
+  /* Hidden only once the sheet has faded in, so opening is a crossfade; on
+   * close the page comes back at once beneath the fading sheet. */
+  body:has(.nav-sheet:popover-open) {
+    visibility: hidden;
+    transition: visibility 0s linear 0.15s;
+  }
+
+  body:has(.nav-sheet:popover-open) .head {
+    visibility: visible;
+  }
+
+  /* Layout lives on the base rule so the sheet keeps its place while it fades
+   * out. Top-layer elements are positioned against the initial containing
+   * block, so the sheet starts right under the header; it runs a full viewport
+   * tall so no strip is left uncovered if the page was scrolled a little. */
+  .nav-sheet {
+    flex-direction: column;
+    position: absolute;
+    inset: var(--head-h) 0 auto;
+    width: auto;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    background: transparent;
+    color: var(--cream);
+    opacity: 0;
+    transition: opacity 0.15s var(--ease);
+  }
+
+  /* Fade out only where the sheet can stay in the top layer while it does;
+   * elsewhere it would drop under the hero for the length of the fade. */
+  @supports (overlay: auto) {
+    .nav-sheet {
+      transition:
+        opacity 0.15s var(--ease),
+        display 0.15s allow-discrete,
+        overlay 0.15s allow-discrete;
+    }
+  }
+
+  .nav-sheet:popover-open {
+    display: flex;
+    opacity: 1;
+  }
+
+  @starting-style {
+    .nav-sheet:popover-open {
+      opacity: 0;
+    }
+  }
+
+  .nav-sheet-panel {
+    position: relative;
+    z-index: 1;
+    flex: none;
+    max-height: calc(100dvh - var(--head-h));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-top: 1px solid var(--p-800);
+    border-bottom: 1px solid var(--p-800);
+    background: var(--p-900);
+    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.35);
+  }
+
+  .nav-sheet-inner {
+    display: flex;
+    flex-direction: column;
+    padding-top: 8px;
+    padding-bottom: 20px;
+  }
+
+  /* Rows run edge to edge for an easy tap; the divider stays inside the margins. */
+  .nav-sheet-link {
+    display: flex;
+    align-items: center;
+    min-height: 52px;
+    margin: 0 calc(-1 * var(--margin));
+    padding: 0 var(--margin);
+    background: linear-gradient(var(--p-800), var(--p-800)) center bottom / calc(100% - 2 * var(--margin)) 1px
+      no-repeat;
+    color: var(--cream);
+    font-size: 17px;
+    font-weight: 500;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .nav-sheet-link:active {
+    background-color: rgba(249, 243, 240, 0.06);
+  }
+
+  .nav-sheet-link:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .nav-sheet-link[aria-current='page'] {
+    text-decoration: underline;
+    text-decoration-color: var(--p-200);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 6px;
+  }
+
+  .nav-sheet-cta {
+    justify-content: center;
+    border: 1px solid transparent; /* keeps a button outline in forced colours */
+    height: 48px;
+    margin-top: 20px;
+  }
+
+  .nav-sheet-scrim {
+    flex: 1 0 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: var(--bg);
+    cursor: default;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* Without the popover API the Menu button could do nothing, so show the two
+ * links that fit beside the logo instead. */
+@supports not selector(:popover-open) {
+  @media (max-width: 639px) {
+    .nav-toggle {
+      display: none;
+    }
+
+    .nav-inline {
+      display: flex;
+      gap: 20px;
+    }
+
+    .nav-inline .nav-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+    }
+
+    .nav-inline .nav-how-it-works,
+    .nav-inline .btn {
+      display: none;
+    }
   }
 }
 
@@ -1490,10 +1725,8 @@ footer.foot {
   color: var(--cream);
 }
 
-.blog-topbar .nav a[aria-current='page'] {
-  text-decoration: underline;
+.blog-topbar .nav-link[aria-current='page'] {
   text-decoration-color: var(--p-200);
-  text-underline-offset: 4px;
 }
 
 .blog-main {

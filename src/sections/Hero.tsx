@@ -1,25 +1,13 @@
 import HeroScene from '../components/HeroScene';
 import InstallCommand from '../components/InstallCommand';
-import { Logo } from '../components/Logo';
+import SiteHeader from '../components/SiteHeader';
 import { LINKS } from '../content';
 
 export default function Hero() {
   return (
     <section className="hero" aria-labelledby="hero-title">
       <HeroScene />
-      <header className="wrap head">
-        <Logo />
-        <nav className="nav" aria-label="Main">
-          <a className="nav-hide" href="#how-it-works">
-            How it works
-          </a>
-          <a href={LINKS.blog}>Blog</a>
-          <a href={LINKS.docs}>Docs</a>
-          <a className="btn btn-cream btn-sm" href={LINKS.github} target="_blank" rel="noopener noreferrer">
-            GitHub
-          </a>
-        </nav>
-      </header>
+      <SiteHeader onHomepage />
 
       <div className="wrap hero-copy">
         <h1 id="hero-title" className="h1">

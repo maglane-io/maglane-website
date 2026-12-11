@@ -1,4 +1,4 @@
-import { Logo } from '../components/Logo';
+import SiteHeader from '../components/SiteHeader';
 import { LINKS } from '../content';
 import Footer from '../sections/Footer';
 import type { ParsedBlogPost } from './markdown';
@@ -33,21 +33,7 @@ function groupByYear(posts: ParsedBlogPost[]): { year: string; posts: ParsedBlog
 export function BlogHeader({ active = 'blog' }: { active?: 'blog' | 'post' }) {
   return (
     <div className="blog-topbar">
-      <header className="wrap head">
-        <Logo href="/" />
-        <nav className="nav" aria-label="Main">
-          <a className="nav-hide" href="/#how-it-works">
-            How it works
-          </a>
-          <a href={LINKS.blog} aria-current={active === 'blog' ? 'page' : undefined}>
-            Blog
-          </a>
-          <a href={LINKS.docs}>Docs</a>
-          <a className="btn btn-cream btn-sm" href={LINKS.github} target="_blank" rel="noopener noreferrer">
-            GitHub
-          </a>
-        </nav>
-      </header>
+      <SiteHeader current={active === 'blog' ? 'blog' : undefined} />
     </div>
   );
 }

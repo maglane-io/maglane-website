@@ -28,6 +28,32 @@ const LAZY_ISLANDS: LazyIsland[] = [
   },
 ];
 
+/**
+ * Extra care for the phone menu on the homepage (blog pages rely on the popover
+ * API alone): close it when "How it works" scrolls within the page, and when the
+ * screen grows past the phone layout that shows it. Without this script, tapping
+ * "How it works" leaves the menu open until the next tap dismisses it.
+ */
+function mountMenu(menu: HTMLElement): () => void {
+  const close = () => {
+    if (menu.matches(':popover-open')) menu.hidePopover();
+  };
+  const onClick = (event: Event) => {
+    if (event.target instanceof Element && event.target.closest('.nav-how-it-works')) close();
+  };
+  const wide = window.matchMedia('(min-width: 640px)');
+  const onWide = () => {
+    if (wide.matches) close();
+  };
+
+  menu.addEventListener('click', onClick);
+  wide.addEventListener('change', onWide);
+  return () => {
+    menu.removeEventListener('click', onClick);
+    wide.removeEventListener('change', onWide);
+  };
+}
+
 export function mountPage(root: ParentNode = document): () => void {
   const cleanups: (() => void)[] = [];
   let destroyed = false;
@@ -37,6 +63,9 @@ export function mountPage(root: ParentNode = document): () => void {
   }
 
   cleanups.push(mountCloudflareAnalytics());
+
+  const menu = root.querySelector<HTMLElement>('.nav-sheet');
+  if (menu && 'hidePopover' in menu) cleanups.push(mountMenu(menu));
 
   // Yield one macrotask so the browser paints the pre-rendered hero HTML + sky gradient first,
   // then immediately initialize the pixel-art canvas.
