@@ -7,7 +7,7 @@ export default function Hero() {
   return (
     <section className="hero" aria-labelledby="hero-title">
       <HeroScene />
-      <SiteHeader home="" />
+      <SiteHeader onHomepage />
 
       <div className="wrap hero-copy">
         <h1 id="hero-title" className="h1">

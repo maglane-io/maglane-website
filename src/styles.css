@@ -622,21 +622,26 @@ footer.foot {
 }
 
 @media (max-width: 639px) {
-  .head {
-    height: 64px;
+  :root {
+    --head-h: 64px;
   }
 
-  .logo {
+  .head {
+    height: var(--head-h);
+  }
+
+  .head .logo {
     flex-shrink: 0;
     gap: 9px;
+    min-height: 44px;
   }
 
-  .logo svg {
+  .head .logo svg {
     width: 32px;
     height: 32px;
   }
 
-  .logo-word {
+  .head .logo-word {
     font-size: 20px;
   }
 
@@ -673,7 +678,12 @@ footer.foot {
     stroke-linecap: round;
   }
 
-  .nav-toggle-close,
+  /* Kept apart from the :popover-open rules below: a browser that does not know
+   * that selector drops every rule it appears in. */
+  .nav-toggle-close {
+    display: none;
+  }
+
   .nav-toggle:has(+ .nav-sheet:popover-open) .nav-toggle-open {
     display: none;
   }
@@ -682,31 +692,59 @@ footer.foot {
     display: inline;
   }
 
+  /* While the menu is open the header joins the sheet's surface and the page
+   * stops scrolling, so the sheet stays lined up under the header. */
+  .head:has(.nav-sheet:popover-open) {
+    background: var(--p-900);
+  }
+
+  html:has(.nav-sheet:popover-open) {
+    overflow: hidden;
+  }
+
   /* Top-layer elements are positioned against the initial containing block, so
-   * top: 64px lines the sheet up under the header and it scrolls with the page. */
+   * the sheet starts right under the header wherever the header is. */
   .nav-sheet:popover-open {
-    display: block;
+    display: flex;
+    flex-direction: column;
     position: absolute;
-    inset: 64px 0 auto;
+    inset: var(--head-h) 0 auto;
     width: auto;
-    max-height: calc(100dvh - 64px);
+    height: calc(100dvh - var(--head-h));
+    max-height: none;
     margin: 0;
     padding: 0;
     overflow-y: auto;
+    overscroll-behavior: contain;
     border: 0;
+    background: transparent;
+    color: var(--cream);
+  }
+
+  .nav-sheet {
+    opacity: 0;
+    transition:
+      opacity 0.15s var(--ease),
+      display 0.15s allow-discrete,
+      overlay 0.15s allow-discrete;
+  }
+
+  .nav-sheet:popover-open {
+    opacity: 1;
+  }
+
+  @starting-style {
+    .nav-sheet:popover-open {
+      opacity: 0;
+    }
+  }
+
+  .nav-sheet-panel {
+    flex: none;
     border-top: 1px solid var(--p-800);
     border-bottom: 1px solid var(--p-800);
     background: var(--p-900);
-    color: var(--cream);
     box-shadow: 0 24px 48px rgba(0, 0, 0, 0.35);
-  }
-
-  /* Dim the page but leave the header (and its close button) bright. */
-  .nav-sheet::backdrop {
-    position: absolute;
-    inset: 64px 0 auto;
-    height: 100lvh;
-    background: rgba(8, 10, 12, 0.55);
   }
 
   .nav-sheet-inner {
@@ -716,25 +754,68 @@ footer.foot {
     padding-bottom: 20px;
   }
 
+  /* Rows run edge to edge for an easy tap; the divider stays inside the margins. */
   .nav-sheet-link {
     display: flex;
     align-items: center;
     min-height: 52px;
-    border-bottom: 1px solid var(--p-800);
+    margin: 0 calc(-1 * var(--margin));
+    padding: 0 var(--margin);
+    background: linear-gradient(var(--p-800), var(--p-800)) center bottom / calc(100% - 2 * var(--margin)) 1px
+      no-repeat;
     color: var(--cream);
     font-size: 17px;
     font-weight: 500;
     text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .nav-sheet-link:active {
+    background-color: rgba(249, 243, 240, 0.06);
   }
 
   .nav-sheet-link[aria-current='page'] {
-    color: var(--p-200);
+    text-decoration: underline;
+    text-decoration-color: var(--p-200);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 6px;
   }
 
   .nav-sheet-cta {
     justify-content: center;
     height: 48px;
     margin-top: 20px;
+  }
+
+  .nav-sheet-scrim {
+    flex: 1 0 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: rgba(8, 10, 12, 0.55);
+    cursor: default;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* Without the popover API the Menu button could do nothing, so show the two
+ * links that fit beside the logo instead. */
+@supports not selector(:popover-open) {
+  @media (max-width: 639px) {
+    .nav-toggle {
+      display: none;
+    }
+
+    .nav-inline {
+      display: flex;
+      gap: 20px;
+    }
+
+    .nav-inline .nav-in-page,
+    .nav-inline .btn {
+      display: none;
+    }
   }
 }
 

@@ -3,8 +3,8 @@ import { GitHubIcon } from './Icons';
 import { Logo } from './Logo';
 
 interface SiteHeaderProps {
-  /** Prefix for on-page anchors: '' on the homepage, '/' elsewhere. */
-  home?: '' | '/';
+  /** On the homepage "How it works" is an in-page anchor; elsewhere it links back home. */
+  onHomepage?: boolean;
   /** Marks the matching link with aria-current="page". */
   current?: 'blog';
 }
@@ -12,12 +12,12 @@ interface SiteHeaderProps {
 /**
  * Site header shared by the homepage and the blog. Wide screens show the links
  * inline; phones get a Menu button that opens the same links in a popover sheet.
- * The popover API handles toggling, light dismiss, Escape and focus return, so
- * the menu works on pages that ship no JavaScript.
+ * The popover API handles toggling, Escape and focus return, so the menu works
+ * on blog pages, which ship no JavaScript.
  */
-export default function SiteHeader({ home = '/', current }: SiteHeaderProps) {
+export default function SiteHeader({ onHomepage = false, current }: SiteHeaderProps) {
   const links = [
-    { label: 'How it works', href: `${home}#how-it-works` },
+    { label: 'How it works', href: onHomepage ? '#how-it-works' : '/#how-it-works', inPage: true },
     { label: 'Blog', href: LINKS.blog, current: current === 'blog' },
     { label: 'Docs', href: LINKS.docs },
   ];
@@ -26,7 +26,7 @@ export default function SiteHeader({ home = '/', current }: SiteHeaderProps) {
     links.map((link) => (
       <a
         key={link.label}
-        className={className}
+        className={link.inPage ? `${className} nav-in-page` : className}
         href={link.href}
         aria-current={link.current ? 'page' : undefined}
       >
@@ -54,18 +54,30 @@ export default function SiteHeader({ home = '/', current }: SiteHeaderProps) {
         </button>
 
         <div id="site-menu" className="nav-sheet" popover="auto">
-          <div className="wrap nav-sheet-inner">
-            {renderLinks('nav-sheet-link')}
-            <a
-              className="btn btn-cream nav-sheet-cta"
-              href={LINKS.github}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <GitHubIcon />
-              GitHub
-            </a>
+          <div className="nav-sheet-panel">
+            <div className="wrap nav-sheet-inner">
+              {renderLinks('nav-sheet-link')}
+              <a
+                className="btn btn-cream nav-sheet-cta"
+                href={LINKS.github}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <GitHubIcon />
+                GitHub
+              </a>
+            </div>
           </div>
+          {/* The dimmed area below the panel. It sits inside the popover so a tap
+           * here only closes the menu instead of also hitting the page beneath. */}
+          <button
+            type="button"
+            className="nav-sheet-scrim"
+            popoverTarget="site-menu"
+            popoverTargetAction="hide"
+            tabIndex={-1}
+            aria-hidden="true"
+          />
         </div>
       </nav>
     </header>
