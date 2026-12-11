@@ -628,6 +628,7 @@ footer.foot {
 
   .head {
     height: var(--head-h);
+    transition: background-color 0.15s var(--ease);
   }
 
   .head .logo {
@@ -695,10 +696,6 @@ footer.foot {
   /* While the menu is open the header joins the sheet's surface, the page stops
    * scrolling, and everything outside the header is hidden so neither Tab nor a
    * screen reader can wander behind the panel (blog pages ship no JS to trap it). */
-  .head {
-    transition: background-color 0.15s var(--ease);
-  }
-
   .head:has(.nav-sheet:popover-open) {
     background: var(--p-900);
   }
@@ -707,8 +704,11 @@ footer.foot {
     overflow: hidden;
   }
 
+  /* Hidden only once the sheet has faded in, so opening is a crossfade; on
+   * close the page comes back at once beneath the fading sheet. */
   body:has(.nav-sheet:popover-open) {
     visibility: hidden;
+    transition: visibility 0s linear 0.15s;
   }
 
   body:has(.nav-sheet:popover-open) .head {
@@ -733,10 +733,18 @@ footer.foot {
     background: transparent;
     color: var(--cream);
     opacity: 0;
-    transition:
-      opacity 0.15s var(--ease),
-      display 0.15s allow-discrete,
-      overlay 0.15s allow-discrete;
+    transition: opacity 0.15s var(--ease);
+  }
+
+  /* Fade out only where the sheet can stay in the top layer while it does;
+   * elsewhere it would drop under the hero for the length of the fade. */
+  @supports (overlay: auto) {
+    .nav-sheet {
+      transition:
+        opacity 0.15s var(--ease),
+        display 0.15s allow-discrete,
+        overlay 0.15s allow-discrete;
+    }
   }
 
   .nav-sheet:popover-open {
@@ -803,6 +811,7 @@ footer.foot {
 
   .nav-sheet-cta {
     justify-content: center;
+    border: 1px solid transparent; /* keeps a button outline in forced colours */
     height: 48px;
     margin-top: 20px;
   }
@@ -813,7 +822,7 @@ footer.foot {
     margin: 0;
     padding: 0;
     border: 0;
-    background: rgba(8, 10, 12, 0.55);
+    background: var(--bg);
     cursor: default;
     touch-action: none;
     -webkit-tap-highlight-color: transparent;

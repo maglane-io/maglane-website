@@ -69,8 +69,8 @@ export default function SiteHeader({ onHomepage = false, current }: SiteHeaderPr
               </a>
             </div>
           </div>
-          {/* The dimmed area below the panel. It sits inside the popover so a tap
-           * here only closes the menu instead of also hitting the page beneath. */}
+          {/* Backdrop below the panel: tapping it closes the menu. It sits inside
+           * the popover so the tap never reaches the page beneath. */}
           <button
             type="button"
             className="nav-sheet-scrim"

@@ -31,7 +31,8 @@ const LAZY_ISLANDS: LazyIsland[] = [
 /**
  * Extra care for the phone menu on the homepage (blog pages rely on the popover
  * API alone): close it when "How it works" scrolls within the page, and when the
- * screen grows past the phone layout that shows it.
+ * screen grows past the phone layout that shows it. Without this script, tapping
+ * "How it works" leaves the menu open until the next tap dismisses it.
  */
 function mountMenu(menu: HTMLElement): () => void {
   const close = () => {
