@@ -38,6 +38,16 @@ export function mountPage(root: ParentNode = document): () => void {
 
   cleanups.push(mountCloudflareAnalytics());
 
+  // "How it works" scrolls within the page, so close the phone menu ourselves.
+  const menu = root.querySelector<HTMLElement>('.nav-sheet');
+  if (menu) {
+    const closeMenu = (event: Event) => {
+      if ((event.target as Element).closest('a[href^="#"]') && menu.matches(':popover-open')) menu.hidePopover();
+    };
+    menu.addEventListener('click', closeMenu);
+    cleanups.push(() => menu.removeEventListener('click', closeMenu));
+  }
+
   // Yield one macrotask so the browser paints the pre-rendered hero HTML + sky gradient first,
   // then immediately initialize the pixel-art canvas.
   const heroScene = root.querySelector<HTMLElement>('.hero-scene');

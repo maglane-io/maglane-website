@@ -592,31 +592,149 @@ footer.foot {
   letter-spacing: 0.045em;
 }
 
-.nav {
+.nav,
+.nav-inline {
   display: flex;
   align-items: center;
+}
+
+.nav-inline {
   gap: 28px;
   font-size: 15px;
 }
 
-.nav a:not(.btn) {
+.nav-link {
   color: var(--cream);
   text-decoration: none;
 }
 
-.nav a:not(.btn):hover {
+.nav-link:hover,
+.nav-link[aria-current='page'] {
   text-decoration: underline;
   text-decoration-color: rgba(249, 243, 240, 0.5);
   text-underline-offset: 4px;
 }
 
+/* Phone menu (components/SiteHeader.tsx): a popover sheet under the header. */
+.nav-toggle,
+.nav-sheet {
+  display: none;
+}
+
 @media (max-width: 639px) {
-  .nav {
-    gap: 20px;
+  .head {
+    height: 64px;
   }
 
-  .nav .nav-hide {
+  .logo {
+    flex-shrink: 0;
+    gap: 9px;
+  }
+
+  .logo svg {
+    width: 32px;
+    height: 32px;
+  }
+
+  .logo-word {
+    font-size: 20px;
+  }
+
+  .nav-inline {
     display: none;
+  }
+
+  .nav-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    margin-right: -12px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--cream);
+    font: 520 15px/24px var(--font-sans);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .nav-toggle:active {
+    background: rgba(249, 243, 240, 0.08);
+  }
+
+  .nav-toggle-icon {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+  }
+
+  .nav-toggle-close,
+  .nav-toggle:has(+ .nav-sheet:popover-open) .nav-toggle-open {
+    display: none;
+  }
+
+  .nav-toggle:has(+ .nav-sheet:popover-open) .nav-toggle-close {
+    display: inline;
+  }
+
+  /* Top-layer elements are positioned against the initial containing block, so
+   * top: 64px lines the sheet up under the header and it scrolls with the page. */
+  .nav-sheet:popover-open {
+    display: block;
+    position: absolute;
+    inset: 64px 0 auto;
+    width: auto;
+    max-height: calc(100dvh - 64px);
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    border: 0;
+    border-top: 1px solid var(--p-800);
+    border-bottom: 1px solid var(--p-800);
+    background: var(--p-900);
+    color: var(--cream);
+    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.35);
+  }
+
+  /* Dim the page but leave the header (and its close button) bright. */
+  .nav-sheet::backdrop {
+    position: absolute;
+    inset: 64px 0 auto;
+    height: 100lvh;
+    background: rgba(8, 10, 12, 0.55);
+  }
+
+  .nav-sheet-inner {
+    display: flex;
+    flex-direction: column;
+    padding-top: 8px;
+    padding-bottom: 20px;
+  }
+
+  .nav-sheet-link {
+    display: flex;
+    align-items: center;
+    min-height: 52px;
+    border-bottom: 1px solid var(--p-800);
+    color: var(--cream);
+    font-size: 17px;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .nav-sheet-link[aria-current='page'] {
+    color: var(--p-200);
+  }
+
+  .nav-sheet-cta {
+    justify-content: center;
+    height: 48px;
+    margin-top: 20px;
   }
 }
 
@@ -1490,10 +1608,8 @@ footer.foot {
   color: var(--cream);
 }
 
-.blog-topbar .nav a[aria-current='page'] {
-  text-decoration: underline;
+.blog-topbar .nav-link[aria-current='page'] {
   text-decoration-color: var(--p-200);
-  text-underline-offset: 4px;
 }
 
 .blog-main {
