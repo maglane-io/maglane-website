@@ -3,11 +3,31 @@ import { LINKS } from '../content';
 import Footer from '../sections/Footer';
 import type { ParsedBlogPost } from './markdown';
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
 function formatDisplayDate(isoDate: string): string {
   const [year, month, day] = isoDate.split('-').map(Number);
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  if (!year || !month || !day || !months[month - 1]) return isoDate;
-  return `${months[month - 1]} ${day}, ${year}`;
+  if (!year || !month || !day || !MONTHS[month - 1]) return isoDate;
+  return `${MONTHS[month - 1]} ${day}, ${year}`;
+}
+
+/** "Dec 6": the index shows the year once per group, so entries omit it. */
+function formatMonthDay(isoDate: string): string {
+  const [, month, day] = isoDate.split('-').map(Number);
+  if (!month || !day || !MONTHS[month - 1]) return isoDate;
+  return `${MONTHS[month - 1]} ${day}`;
+}
+
+/** Posts arrive sorted newest first, so consecutive runs share a year. */
+function groupByYear(posts: ParsedBlogPost[]): { year: string; posts: ParsedBlogPost[] }[] {
+  const groups: { year: string; posts: ParsedBlogPost[] }[] = [];
+  for (const post of posts) {
+    const year = post.date.slice(0, 4);
+    const last = groups[groups.length - 1];
+    if (last && last.year === year) last.posts.push(post);
+    else groups.push({ year, posts: [post] });
+  }
+  return groups;
 }
 
 export function BlogHeader({ active = 'blog' }: { active?: 'blog' | 'post' }) {
@@ -40,7 +60,7 @@ export function BlogIndexPage({ posts }: { posts: ParsedBlogPost[] }) {
       </a>
       <BlogHeader active="blog" />
       <main id="main" className="blog-main">
-        <div className="wrap blog-shell">
+        <div className="wrap">
           <nav className="blog-crumb" aria-label="Breadcrumb">
             <a href="/">Home</a>
             <span aria-hidden="true">/</span>
@@ -48,47 +68,42 @@ export function BlogIndexPage({ posts }: { posts: ParsedBlogPost[] }) {
           </nav>
 
           <header className="blog-index-head">
-            <h1 className="blog-h1">Blog</h1>
-            <p className="lead">
-              Migration guides and operational notes for running self-hosted rotating proxy pools.
-            </p>
-            <p className="blog-index-links">
+            <div>
+              <h1 className="blog-h1">Blog</h1>
+              <p className="lead">
+                Migration guides and operational notes for running self-hosted rotating proxy pools.
+              </p>
+            </div>
+            <nav className="blog-index-links" aria-label="Blog links">
               <a href={LINKS.rss}>RSS feed</a>
-              <span aria-hidden="true">·</span>
               <a href={LINKS.docs}>Documentation</a>
-              <span aria-hidden="true">·</span>
-              <a href={LINKS.github} target="_blank" rel="noopener noreferrer">
-                GitHub
-              </a>
-            </p>
+            </nav>
           </header>
 
-          <ol className="blog-list">
-            {posts.map((post) => (
-              <li key={post.slug} className="blog-card">
-                <article>
-                  <div className="blog-meta">
-                    <time dateTime={post.date}>{formatDisplayDate(post.date)}</time>
-                    <span aria-hidden="true">·</span>
-                    <span>{post.readingMinutes} min read</span>
-                    {post.tags.length > 0 ? (
-                      <>
+          {groupByYear(posts).map(({ year, posts: yearPosts }) => (
+            <section key={year} className="blog-year" aria-labelledby={`blog-year-${year}`}>
+              <h2 id={`blog-year-${year}`} className="blog-year-label">
+                {year}
+              </h2>
+              <ol className="blog-entries">
+                {yearPosts.map((post) => (
+                  <li key={post.slug} className="blog-entry">
+                    <article>
+                      <h3 className="blog-entry-title">
+                        <a href={`/blog/${post.slug}/`}>{post.title}</a>
+                      </h3>
+                      <p className="blog-entry-desc">{post.description}</p>
+                      <p className="blog-entry-meta">
+                        <time dateTime={post.date}>{formatMonthDay(post.date)}</time>
                         <span aria-hidden="true">·</span>
-                        <span className="blog-tags-inline">{post.tags.join(' · ')}</span>
-                      </>
-                    ) : null}
-                  </div>
-                  <h2 className="blog-card-title">
-                    <a href={`/blog/${post.slug}/`}>{post.title}</a>
-                  </h2>
-                  <p className="blog-card-desc">{post.description}</p>
-                  <a className="blog-card-more" href={`/blog/${post.slug}/`}>
-                    Read guide →
-                  </a>
-                </article>
-              </li>
-            ))}
-          </ol>
+                        <span>{post.readingMinutes} min read</span>
+                      </p>
+                    </article>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ))}
         </div>
       </main>
       <Footer homeHref="/" />
