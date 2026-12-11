@@ -38,6 +38,35 @@ export function BlogHeader({ active = 'blog' }: { active?: 'blog' | 'post' }) {
   );
 }
 
+function Breadcrumb({ items }: { items: { label: string; href?: string }[] }) {
+  return (
+    <nav className="blog-crumb" aria-label="Breadcrumb">
+      <ol>
+        {items.map((item) => (
+          <li key={item.label}>
+            {item.href ? <a href={item.href}>{item.label}</a> : <span aria-current="page">{item.label}</span>}
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
+function RssIcon() {
+  return (
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
+      <circle cx="3.5" cy="12.5" r="1.75" fill="currentColor" />
+      <path
+        d="M2 7a7 7 0 0 1 7 7M2 2a12 12 0 0 1 12 12"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 export function BlogIndexPage({ posts }: { posts: ParsedBlogPost[] }) {
   return (
     <>
@@ -46,24 +75,21 @@ export function BlogIndexPage({ posts }: { posts: ParsedBlogPost[] }) {
       </a>
       <BlogHeader active="blog" />
       <main id="main" className="blog-main">
-        <div className="wrap">
-          <nav className="blog-crumb" aria-label="Breadcrumb">
-            <a href="/">Home</a>
-            <span aria-hidden="true">/</span>
-            <span aria-current="page">Blog</span>
-          </nav>
+        <div className="wrap blog-index-shell">
+          <Breadcrumb items={[{ label: 'Home', href: '/' }, { label: 'Blog' }]} />
 
           <header className="blog-index-head">
             <div>
-              <h1 className="blog-h1">Blog</h1>
+              <h1 className="blog-h1">Maglane Blog</h1>
               <p className="lead">
-                Migration guides and operational notes for running self-hosted rotating proxy pools.
+                Migration guides and operational notes for running self-hosted rotating proxy pools
+                with <a href="/">Maglane</a>, the open-source proxy manager.
               </p>
             </div>
-            <nav className="blog-index-links" aria-label="Blog links">
-              <a href={LINKS.rss}>RSS feed</a>
-              <a href={LINKS.docs}>Documentation</a>
-            </nav>
+            <a className="blog-rss" href={LINKS.rss}>
+              <RssIcon />
+              RSS feed
+            </a>
           </header>
 
           {groupByYear(posts).map(({ year, posts: yearPosts }) => (
@@ -74,22 +100,49 @@ export function BlogIndexPage({ posts }: { posts: ParsedBlogPost[] }) {
               <ol className="blog-entries">
                 {yearPosts.map((post) => (
                   <li key={post.slug} className="blog-entry">
-                    <article>
-                      <h3 className="blog-entry-title">
+                    <article aria-labelledby={`post-${post.slug}`}>
+                      <h3 id={`post-${post.slug}`} className="blog-entry-title">
                         <a href={`/blog/${post.slug}/`}>{post.title}</a>
                       </h3>
                       <p className="blog-entry-desc">{post.description}</p>
-                      <p className="blog-entry-meta">
-                        <time dateTime={post.date}>{formatMonthDay(post.date)}</time>
-                        <span aria-hidden="true">·</span>
-                        <span>{post.readingMinutes} min read</span>
-                      </p>
+                      <div className="blog-entry-foot">
+                        <p className="blog-entry-meta">
+                          <time dateTime={post.date}>{formatMonthDay(post.date)}</time>
+                          <span aria-hidden="true">·</span>
+                          <span>{post.readingMinutes} min read</span>
+                        </p>
+                        {post.tags.length > 0 ? (
+                          <ul className="blog-entry-tags" aria-label="Topics">
+                            {post.tags.slice(0, 3).map((tag) => (
+                              <li key={tag}>{tag}</li>
+                            ))}
+                          </ul>
+                        ) : null}
+                        <span className="blog-entry-go" aria-hidden="true">
+                          Read guide <span>→</span>
+                        </span>
+                      </div>
                     </article>
                   </li>
                 ))}
               </ol>
             </section>
           ))}
+
+          <aside className="blog-cta blog-index-cta" aria-labelledby="blog-index-cta-title">
+            <h2 id="blog-index-cta-title" className="blog-cta-k">
+              new to maglane?
+            </h2>
+            <p className="blog-cta-p">
+              Start with the <a href={LINKS.installation}>installation guide</a>, walk through{' '}
+              <a href={LINKS.firstProxy}>your first proxy workflow</a>, browse the{' '}
+              <a href={LINKS.docs}>documentation</a>, or ask a setup question in{' '}
+              <a href={LINKS.discussions} target="_blank" rel="noopener noreferrer">
+                GitHub Discussions
+              </a>
+              .
+            </p>
+          </aside>
         </div>
       </main>
       <Footer homeHref="/" />
@@ -112,13 +165,9 @@ export function BlogPostPage({
       <BlogHeader active="post" />
       <main id="main" className="blog-main">
         <div className="wrap blog-shell">
-          <nav className="blog-crumb" aria-label="Breadcrumb">
-            <a href="/">Home</a>
-            <span aria-hidden="true">/</span>
-            <a href={LINKS.blog}>Blog</a>
-            <span aria-hidden="true">/</span>
-            <span aria-current="page">{post.title}</span>
-          </nav>
+          <Breadcrumb
+            items={[{ label: 'Home', href: '/' }, { label: 'Blog', href: LINKS.blog }, { label: post.title }]}
+          />
 
           <article className="blog-article">
             <header className="blog-post-head">

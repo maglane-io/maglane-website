@@ -4,7 +4,10 @@ import {
   OG_IMAGE_HEIGHT,
   OG_IMAGE_URL,
   OG_IMAGE_WIDTH,
+  OG_IMAGE_ALT,
   SITE_URL,
+  BLOG_INDEX_DESCRIPTION,
+  BLOG_INDEX_TITLE,
   buildBlogIndexStructuredData,
   buildBlogPostStructuredData,
   serializeJsonLd,
@@ -124,7 +127,7 @@ function buildHtmlDocument(params: {
     <script type="application/ld+json">${serializeJsonLd(params.jsonLd)}</script>
     ${extraHead}
   </head>
-  <body>
+  <body class="blog-body">
     ${params.bodyHtml}
   </body>
 </html>
@@ -153,7 +156,7 @@ ${categories}
   <channel>
     <title>Maglane Blog</title>
     <link>${SITE_URL}blog/</link>
-    <description>Migration guides and operational notes for running self-hosted rotating proxy pools with Maglane.</description>
+    <description>${escapeXml(BLOG_INDEX_DESCRIPTION)}</description>
     <language>en-us</language>
     <lastBuildDate>${toRfc2822(latestDate)}</lastBuildDate>
     <atom:link href="${SITE_URL}blog/rss.xml" rel="self" type="application/rss+xml" />
@@ -207,9 +210,8 @@ export function renderBlogArtifacts(rawFiles: RawBlogFile[], options: BlogRender
 
   const pages: { relativePath: string; html: string }[] = [];
 
-  const indexTitle = 'Blog - Maglane';
-  const indexDescription =
-    'Migration guides and operational notes for running self-hosted rotating proxy pools with Maglane.';
+  const indexTitle = BLOG_INDEX_TITLE;
+  const indexDescription = BLOG_INDEX_DESCRIPTION;
   const indexBody = renderToStaticMarkup(createElement(BlogIndexPage, { posts }));
   pages.push({
     relativePath: 'blog/index.html',
@@ -218,7 +220,7 @@ export function renderBlogArtifacts(rawFiles: RawBlogFile[], options: BlogRender
       description: indexDescription,
       canonical: `${SITE_URL}blog/`,
       ogType: 'website',
-      ogImageAlt: 'Maglane Blog: guides for self-hosted rotating proxy pools',
+      ogImageAlt: OG_IMAGE_ALT,
       jsonLd: buildBlogIndexStructuredData(posts),
       bodyHtml: indexBody,
       preloadTags: options.preloadTags,
@@ -237,7 +239,7 @@ export function renderBlogArtifacts(rawFiles: RawBlogFile[], options: BlogRender
         description: post.description,
         canonical: `${SITE_URL}blog/${post.slug}/`,
         ogType: 'article',
-        ogImageAlt: post.title,
+        ogImageAlt: OG_IMAGE_ALT,
         articleMeta: {
           published: `${post.date}T00:00:00Z`,
           modified: `${post.updated}T00:00:00Z`,
