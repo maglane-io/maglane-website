@@ -30,19 +30,15 @@ const LAZY_ISLANDS: LazyIsland[] = [
 
 /**
  * Extra care for the phone menu on the homepage (blog pages rely on the popover
- * API alone): close it when "How it works" scrolls within the page, when focus
- * tabs out of it, and when the screen grows past the phone layout that shows it.
+ * API alone): close it when "How it works" scrolls within the page, and when the
+ * screen grows past the phone layout that shows it.
  */
 function mountMenu(menu: HTMLElement): () => void {
   const close = () => {
     if (menu.matches(':popover-open')) menu.hidePopover();
   };
   const onClick = (event: Event) => {
-    if (event.target instanceof Element && event.target.closest('.nav-in-page')) close();
-  };
-  const onFocusOut = (event: FocusEvent) => {
-    const next = event.relatedTarget;
-    if (next instanceof Node && !menu.contains(next) && !menu.previousElementSibling?.contains(next)) close();
+    if (event.target instanceof Element && event.target.closest('.nav-how-it-works')) close();
   };
   const wide = window.matchMedia('(min-width: 640px)');
   const onWide = () => {
@@ -50,11 +46,9 @@ function mountMenu(menu: HTMLElement): () => void {
   };
 
   menu.addEventListener('click', onClick);
-  menu.addEventListener('focusout', onFocusOut);
   wide.addEventListener('change', onWide);
   return () => {
     menu.removeEventListener('click', onClick);
-    menu.removeEventListener('focusout', onFocusOut);
     wide.removeEventListener('change', onWide);
   };
 }

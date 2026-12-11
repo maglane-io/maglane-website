@@ -692,8 +692,13 @@ footer.foot {
     display: inline;
   }
 
-  /* While the menu is open the header joins the sheet's surface and the page
-   * stops scrolling, so the sheet stays lined up under the header. */
+  /* While the menu is open the header joins the sheet's surface, the page stops
+   * scrolling, and everything outside the header is hidden so neither Tab nor a
+   * screen reader can wander behind the panel (blog pages ship no JS to trap it). */
+  .head {
+    transition: background-color 0.15s var(--ease);
+  }
+
   .head:has(.nav-sheet:popover-open) {
     background: var(--p-900);
   }
@@ -702,26 +707,31 @@ footer.foot {
     overflow: hidden;
   }
 
-  /* Top-layer elements are positioned against the initial containing block, so
-   * the sheet starts right under the header wherever the header is. */
-  .nav-sheet:popover-open {
-    display: flex;
+  body:has(.nav-sheet:popover-open) {
+    visibility: hidden;
+  }
+
+  body:has(.nav-sheet:popover-open) .head {
+    visibility: visible;
+  }
+
+  /* Layout lives on the base rule so the sheet keeps its place while it fades
+   * out. Top-layer elements are positioned against the initial containing
+   * block, so the sheet starts right under the header; it runs a full viewport
+   * tall so no strip is left uncovered if the page was scrolled a little. */
+  .nav-sheet {
     flex-direction: column;
     position: absolute;
     inset: var(--head-h) 0 auto;
     width: auto;
-    height: calc(100dvh - var(--head-h));
+    height: 100dvh;
     max-height: none;
     margin: 0;
     padding: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
+    overflow: hidden;
     border: 0;
     background: transparent;
     color: var(--cream);
-  }
-
-  .nav-sheet {
     opacity: 0;
     transition:
       opacity 0.15s var(--ease),
@@ -730,6 +740,7 @@ footer.foot {
   }
 
   .nav-sheet:popover-open {
+    display: flex;
     opacity: 1;
   }
 
@@ -740,7 +751,12 @@ footer.foot {
   }
 
   .nav-sheet-panel {
+    position: relative;
+    z-index: 1;
     flex: none;
+    max-height: calc(100dvh - var(--head-h));
+    overflow-y: auto;
+    overscroll-behavior: contain;
     border-top: 1px solid var(--p-800);
     border-bottom: 1px solid var(--p-800);
     background: var(--p-900);
@@ -774,6 +790,10 @@ footer.foot {
     background-color: rgba(249, 243, 240, 0.06);
   }
 
+  .nav-sheet-link:focus-visible {
+    outline-offset: -2px;
+  }
+
   .nav-sheet-link[aria-current='page'] {
     text-decoration: underline;
     text-decoration-color: var(--p-200);
@@ -795,6 +815,7 @@ footer.foot {
     border: 0;
     background: rgba(8, 10, 12, 0.55);
     cursor: default;
+    touch-action: none;
     -webkit-tap-highlight-color: transparent;
   }
 }
@@ -812,7 +833,13 @@ footer.foot {
       gap: 20px;
     }
 
-    .nav-inline .nav-in-page,
+    .nav-inline .nav-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+    }
+
+    .nav-inline .nav-how-it-works,
     .nav-inline .btn {
       display: none;
     }

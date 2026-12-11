@@ -13,11 +13,12 @@ interface SiteHeaderProps {
  * Site header shared by the homepage and the blog. Wide screens show the links
  * inline; phones get a Menu button that opens the same links in a popover sheet.
  * The popover API handles toggling, Escape and focus return, so the menu works
- * on blog pages, which ship no JavaScript.
+ * on blog pages, which ship no JavaScript. "How it works" carries a class so the
+ * homepage script can close the menu on it and the no-popover fallback can drop it.
  */
 export default function SiteHeader({ onHomepage = false, current }: SiteHeaderProps) {
   const links = [
-    { label: 'How it works', href: onHomepage ? '#how-it-works' : '/#how-it-works', inPage: true },
+    { label: 'How it works', href: onHomepage ? '#how-it-works' : '/#how-it-works', extraClass: 'nav-how-it-works' },
     { label: 'Blog', href: LINKS.blog, current: current === 'blog' },
     { label: 'Docs', href: LINKS.docs },
   ];
@@ -26,7 +27,7 @@ export default function SiteHeader({ onHomepage = false, current }: SiteHeaderPr
     links.map((link) => (
       <a
         key={link.label}
-        className={link.inPage ? `${className} nav-in-page` : className}
+        className={link.extraClass ? `${className} ${link.extraClass}` : className}
         href={link.href}
         aria-current={link.current ? 'page' : undefined}
       >
