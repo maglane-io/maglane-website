@@ -5,6 +5,11 @@ export const SITE_URL = 'https://maglane.io/';
 export const OG_IMAGE_URL = `${SITE_URL}maglane-og.jpg`;
 export const OG_IMAGE_WIDTH = 1200;
 export const OG_IMAGE_HEIGHT = 630;
+/** Describes what maglane-og.jpg shows, so every page sharing it uses the same alt. */
+export const OG_IMAGE_ALT = 'Maglane: collect, check and rotate proxies on your own servers';
+export const BLOG_INDEX_TITLE = 'Maglane Blog - Self-Hosted Proxy Pool Guides';
+export const BLOG_INDEX_DESCRIPTION =
+  'Migration guides from Scrapoxy and mubeng, plus notes on running self-hosted rotating HTTP and SOCKS5 proxy pools with Maglane, the open-source proxy manager.';
 
 export interface BlogPostMeta {
   slug: string;
@@ -114,34 +119,66 @@ export function buildStructuredData() {
 
 export function buildBlogIndexStructuredData(posts: BlogPostMeta[]) {
   const blogUrl = `${SITE_URL}blog/`;
+  const lastModified = posts.reduce((acc, post) => (post.updated > acc ? post.updated : acc), '');
   return {
     '@context': 'https://schema.org',
     '@graph': [
       organizationNode(),
       websiteNode(),
       {
+        '@type': 'CollectionPage',
+        '@id': `${blogUrl}#webpage`,
+        url: blogUrl,
+        name: BLOG_INDEX_TITLE,
+        description: BLOG_INDEX_DESCRIPTION,
+        inLanguage: 'en',
+        ...(lastModified ? { dateModified: `${lastModified}T00:00:00Z` } : {}),
+        isPartOf: { '@id': `${SITE_URL}#website` },
+        mainEntity: { '@id': `${blogUrl}#blog` },
+        breadcrumb: { '@id': `${blogUrl}#breadcrumb` },
+        primaryImageOfPage: {
+          '@type': 'ImageObject',
+          url: OG_IMAGE_URL,
+          width: OG_IMAGE_WIDTH,
+          height: OG_IMAGE_HEIGHT,
+        },
+      },
+      {
         '@type': 'Blog',
         '@id': `${blogUrl}#blog`,
         name: 'Maglane Blog',
-        description:
-          'Migration guides and operational notes for running self-hosted rotating proxy pools with Maglane.',
+        description: BLOG_INDEX_DESCRIPTION,
         url: blogUrl,
         inLanguage: 'en',
         isPartOf: { '@id': `${SITE_URL}#website` },
         publisher: { '@id': `${SITE_URL}#organization` },
-        blogPost: posts.map((post) => ({
-          '@type': 'BlogPosting',
-          headline: post.title,
-          description: post.description,
-          url: `${blogUrl}${post.slug}/`,
-          datePublished: `${post.date}T00:00:00Z`,
-          dateModified: `${post.updated}T00:00:00Z`,
-          author: {
-            '@type': 'Person',
-            name: post.author,
-            url: post.authorUrl,
-          },
-        })),
+        blogPost: posts.map((post) => {
+          const postUrl = `${blogUrl}${post.slug}/`;
+          return {
+            '@type': 'BlogPosting',
+            '@id': `${postUrl}#article`,
+            headline: post.title,
+            description: post.description,
+            url: postUrl,
+            mainEntityOfPage: { '@type': 'WebPage', '@id': postUrl },
+            inLanguage: 'en',
+            datePublished: `${post.date}T00:00:00Z`,
+            dateModified: `${post.updated}T00:00:00Z`,
+            author: {
+              '@type': 'Person',
+              name: post.author,
+              url: post.authorUrl,
+            },
+            publisher: { '@id': `${SITE_URL}#organization` },
+            image: {
+              '@type': 'ImageObject',
+              url: OG_IMAGE_URL,
+              width: OG_IMAGE_WIDTH,
+              height: OG_IMAGE_HEIGHT,
+            },
+            keywords: post.tags,
+          };
+        }),
       },
       {
         '@type': 'BreadcrumbList',

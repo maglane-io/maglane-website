@@ -1707,8 +1707,12 @@ footer.foot {
   font: 400 12px/16px var(--font-mono);
 }
 
+/* Inline credit link: underlined so it doesn't rely on colour alone (WCAG 1.4.1). */
 .foot-base a {
   color: var(--text-2);
+  text-decoration: underline;
+  text-decoration-color: rgba(236, 240, 243, 0.45);
+  text-underline-offset: 3px;
 }
 
 @media (max-width: 767px) {
@@ -1729,6 +1733,20 @@ footer.foot {
   text-decoration-color: var(--p-200);
 }
 
+/* Blog pages lift muted text to pass WCAG AA (4.5:1) on --bg and --band,
+ * and keep the footer at the bottom of short pages on tall screens. */
+.blog-body {
+  --text-3: rgba(236, 240, 243, 0.54);
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100svh;
+}
+
+.blog-body > main {
+  flex: 1 0 auto;
+}
+
 .blog-main {
   padding: 48px 0 var(--section);
 }
@@ -1738,16 +1756,32 @@ footer.foot {
 }
 
 .blog-crumb {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
   margin-bottom: 28px;
   color: var(--text-3);
   font: 400 13px/20px var(--font-mono);
 }
 
+.blog-crumb ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.blog-crumb li:not(:last-child)::after {
+  content: '/';
+  content: '/' / '';
+  margin-left: 8px;
+  color: var(--text-3);
+}
+
 .blog-crumb a {
+  display: inline-block;
+  padding-block: 12px;
+  margin-block: -12px;
   color: var(--text-2);
   text-decoration: none;
 }
@@ -1774,6 +1808,10 @@ footer.foot {
 
 /* Blog index: posts grouped by year, the year held in a sticky left rail. */
 
+.blog-index-shell {
+  max-width: calc(1040px + 2 * var(--margin));
+}
+
 .blog-index-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -1784,29 +1822,50 @@ footer.foot {
 }
 
 .blog-index-head .lead {
-  max-width: 36em;
+  max-width: 40em;
+  text-wrap: pretty;
 }
 
-.blog-index-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-  font: 400 13px/20px var(--font-mono);
+.blog-index-head .lead a {
+  color: var(--text);
+  text-decoration-color: rgba(236, 240, 243, 0.45);
+  text-underline-offset: 3px;
+  transition: text-decoration-color 0.12s var(--ease);
 }
 
-.blog-index-links a {
+.blog-index-head .lead a:hover {
+  text-decoration-color: var(--p-200);
+}
+
+.blog-rss {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-radius: var(--radius-sm);
   color: var(--text-2);
+  font: 400 13px/20px var(--font-mono);
   text-decoration: none;
-  transition: color 0.12s var(--ease);
+  white-space: nowrap;
+  transition:
+    color 0.12s var(--ease),
+    border-color 0.12s var(--ease);
 }
 
-.blog-index-links a:hover {
+.blog-rss svg {
   color: var(--p-200);
+}
+
+.blog-rss:hover {
+  border-color: var(--p-200);
+  color: var(--text);
 }
 
 .blog-year {
   display: grid;
-  grid-template-columns: 180px minmax(0, 1fr);
+  grid-template-columns: 160px minmax(0, 1fr);
   gap: 48px;
   border-bottom: 1px solid var(--line);
 }
@@ -1844,6 +1903,7 @@ footer.foot {
   font-weight: 580;
   line-height: 30px;
   letter-spacing: -0.03em;
+  text-wrap: balance;
 }
 
 .blog-entry-title a {
@@ -1856,10 +1916,21 @@ footer.foot {
 .blog-entry-title a::after {
   content: '';
   position: absolute;
-  inset: 0;
+  inset: 8px -12px;
+  border-radius: var(--radius-sm);
 }
 
-.blog-entry:hover .blog-entry-title a {
+.blog-entry-title a:focus-visible {
+  outline: none;
+}
+
+.blog-entry-title a:focus-visible::after {
+  outline: 2px solid var(--p-200);
+  outline-offset: 0;
+}
+
+.blog-entry:hover .blog-entry-title a,
+.blog-entry-title a:focus-visible {
   color: var(--p-200);
 }
 
@@ -1867,19 +1938,84 @@ footer.foot {
   margin: 8px 0 0;
   max-width: 62ch;
   color: var(--text-2);
+  text-wrap: pretty;
+}
+
+.blog-entry-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 14px;
 }
 
 .blog-entry-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 10px;
-  margin: 12px 0 0;
+  margin: 0;
   color: var(--text-3);
   font: 400 13px/20px var(--font-mono);
 }
 
 .blog-entry-meta time {
   color: var(--text-2);
+}
+
+.blog-entry-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.blog-entry-tags li {
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--text-2);
+  font: 400 12px/18px var(--font-mono);
+}
+
+.blog-entry-go {
+  margin-left: auto;
+  color: var(--text);
+  font: 400 13px/20px var(--font-mono);
+  white-space: nowrap;
+  transition: color 0.12s var(--ease);
+}
+
+.blog-entry-go span {
+  display: inline-block;
+  transition: transform 0.15s var(--ease);
+}
+
+.blog-entry:hover .blog-entry-go,
+.blog-entry:has(a:focus-visible) .blog-entry-go {
+  color: var(--p-200);
+}
+
+.blog-entry:hover .blog-entry-go span,
+.blog-entry:has(a:focus-visible) .blog-entry-go span {
+  transform: translateX(3px);
+}
+
+.blog-index-cta {
+  margin-top: 56px;
+}
+
+/* Footer links get a 28px hit area on blog pages without moving the layout. */
+.blog-body .foot-col a {
+  display: inline-block;
+  padding-block: 4px;
+  margin-block: -4px;
+}
+
+.blog-index-cta .blog-cta-k {
+  font-weight: 400;
 }
 
 @media (max-width: 1023px) {
@@ -1893,9 +2029,15 @@ footer.foot {
   }
 }
 
-@media (max-width: 639px) {
+@media (max-width: 767px) {
   .blog-index-head {
     grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .blog-index-head .blog-rss {
+    justify-self: start;
+    min-height: 44px;
   }
 
   .blog-year {
@@ -1905,8 +2047,11 @@ footer.foot {
 
   .blog-year-label {
     position: static;
-    padding: 24px 0 0;
-    font-size: 13px;
+    padding: 24px 0 8px;
+    border-bottom: 1px solid var(--line);
+    color: var(--text-2);
+    font-size: 14px;
+    font-weight: 500;
     line-height: 20px;
   }
 
@@ -1919,9 +2064,21 @@ footer.foot {
     border-top: 0;
   }
 
+  /* Date and "Read guide" share the first row; tags take their own row below. */
+  .blog-entry-tags {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+
+@media (max-width: 639px) {
   .blog-entry-title {
     font-size: 20px;
     line-height: 26px;
+  }
+
+  .blog-entry-title a::after {
+    inset: 4px -10px;
   }
 }
 
