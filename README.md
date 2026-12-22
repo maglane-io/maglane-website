@@ -1,8 +1,8 @@
 # Maglane website
 
 The React and Vite website and blog for [Maglane](https://maglane.io/), a
-self-hosted proxy manager that collects, checks, and rotates proxies, published
-at [maglane.io](https://maglane.io/).
+self-hosted proxy scraper, checker and rotator, published at
+[maglane.io](https://maglane.io/).
 
 Installation, the local demo, issues, and discussions are in the main
 repository, [maglane-io/maglane](https://github.com/maglane-io/maglane).

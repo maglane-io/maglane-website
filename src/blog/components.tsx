@@ -83,7 +83,7 @@ export function BlogIndexPage({ posts }: { posts: ParsedBlogPost[] }) {
               <h1 className="blog-h1">Maglane Blog</h1>
               <p className="lead">
                 Migration guides and operational notes for running self-hosted rotating proxy pools
-                with <a href="/">Maglane</a>, the open-source proxy manager.
+                with <a href="/">Maglane</a>, the open-source proxy scraper, checker and rotator.
               </p>
             </div>
             <a className="blog-rss" href={LINKS.rss}>

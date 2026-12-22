@@ -31,7 +31,7 @@ export default function Footer({ homeHref = '#top' }: { homeHref?: string }) {
         <div className="foot-grid">
           <div>
             <Logo href={homeHref} />
-            <p>Self-hosted proxy management for you and your team.</p>
+            <p>Self-hosted proxy scraper, checker and rotator for you and your team.</p>
           </div>
           <div className="foot-cols">
             {COLUMNS.map((column) => (

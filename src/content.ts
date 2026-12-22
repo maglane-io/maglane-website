@@ -39,7 +39,12 @@ export const FAQS: { question: string; answer: string }[] = [
   {
     question: 'What is Maglane?',
     answer:
-      'Maglane is a self-hosted, multi-user proxy manager. It collects proxies from web sources and imports, checks which ones work, tracks their health and reputation, and serves the healthy ones through rotating proxy endpoints.',
+      'Maglane is a self-hosted, multi-user proxy scraper, checker and rotator. It scrapes public proxy lists on a schedule and imports your own proxies, keeps checking which ones work, tracks their health and reputation, and serves the healthy ones through rotating proxy endpoints.',
+  },
+  {
+    question: 'Can Maglane automate scraping and checking public proxies?',
+    answer:
+      'Yes. Add the public proxy lists you use as sources. Maglane scrapes them on a schedule, checks the proxies it finds, and keeps rechecking them. You can export the working ones or use them through a rotating endpoint, so you do not need a separate proxy scraper and proxy checker.',
   },
   {
     question: 'How do I install Maglane?',
