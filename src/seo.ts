@@ -9,7 +9,7 @@ export const OG_IMAGE_HEIGHT = 630;
 export const OG_IMAGE_ALT = 'Maglane: collect, check and rotate proxies on your own servers';
 export const BLOG_INDEX_TITLE = 'Maglane Blog - Self-Hosted Proxy Pool Guides';
 export const BLOG_INDEX_DESCRIPTION =
-  'Migration guides from Scrapoxy and mubeng, plus notes on running self-hosted rotating HTTP and SOCKS5 proxy pools with Maglane, the open-source proxy manager.';
+  'Guides on automating proxy scraping and checking, moving from Scrapoxy or mubeng, and running self-hosted rotating proxy pools with Maglane.';
 
 export interface BlogPostMeta {
   slug: string;
@@ -64,7 +64,7 @@ export function buildStructuredData() {
         name: 'Maglane',
         alternateName: 'Magpie',
         description:
-          'Open-source, self-hosted, multi-user proxy manager that collects proxies, checks which ones work, tracks health and reputation, and serves them through rotating endpoints.',
+          'Open-source, self-hosted, multi-user proxy scraper, checker and rotator. It scrapes public proxy lists on a schedule, imports your own proxies, keeps checking which ones work, tracks health and reputation, and serves the healthy ones through rotating endpoints.',
         applicationCategory: 'DeveloperApplication',
         operatingSystem: 'Linux, macOS, Windows',
         softwareRequirements: 'Docker, Docker Compose',
