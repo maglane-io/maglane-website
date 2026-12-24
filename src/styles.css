@@ -959,6 +959,10 @@ footer.foot {
   background: transparent;
   text-align: left;
   cursor: pointer;
+  /* The collect feed adds a row on a timer and shifts the others up. On iOS the
+   * page scrolled up with it, probably because scroll anchoring followed one of
+   * those rows, so keep the illustrations out of anchor selection. */
+  overflow-anchor: none;
 }
 
 .feat-ill .frame-box {
